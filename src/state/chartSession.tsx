@@ -12,9 +12,11 @@ import { ATAJOS_HERRAMIENTA } from "@/data/tools";
 import {
   cargarDibujos,
   cargarIndicadores,
+  cargarSesion,
   claveDibujos,
   guardarDibujos,
   guardarIndicadores,
+  guardarSesion,
 } from "@/lib/drawings/storage";
 import {
   ESTADO_INICIAL,
@@ -86,11 +88,15 @@ function igual(a: EstadoGrafico, b: EstadoGrafico): boolean {
 const ORDEN_IMAN: Iman[] = ["off", "weak", "strong"];
 
 export function ChartSessionProvider({ children }: { children: ReactNode }) {
-  const [estado, setEstado] = useState<EstadoGrafico>(() => ({
-    ...ESTADO_INICIAL,
-    dibujos: cargarDibujos(claveDibujos(ESTADO_INICIAL.ticker, ESTADO_INICIAL.temporalidad)),
-    indicadores: cargarIndicadores(ESTADO_INICIAL.ticker),
-  }));
+  // Se abre el último gráfico que tenías, con sus dibujos e indicadores.
+  const [estado, setEstado] = useState<EstadoGrafico>(() => {
+    const inicial = { ...ESTADO_INICIAL, ...cargarSesion() };
+    return {
+      ...inicial,
+      dibujos: cargarDibujos(claveDibujos(inicial.ticker, inicial.temporalidad)),
+      indicadores: cargarIndicadores(inicial.ticker),
+    };
+  });
   const [ajustes, setAjustes] = useState<AjustesIndicador | null>(null);
   const [puedeDeshacer, setPuedeDeshacer] = useState(false);
   const [puedeRehacer, setPuedeRehacer] = useState(false);
@@ -278,6 +284,7 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     guardarDibujos(claveDibujos(estado.ticker, estado.temporalidad), estado.dibujos);
     guardarIndicadores(estado.ticker, estado.indicadores);
+    guardarSesion(estado);
   }, [estado]);
 
   const abrirBusqueda = useCallback((texto = "") => {

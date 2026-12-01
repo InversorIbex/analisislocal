@@ -1,6 +1,15 @@
 import type { Dibujo } from "@/types/drawing";
 import { crearIndicador, FUENTES, INDICADORES, LINEAS } from "@/data/indicators";
-import type { IndicadorActivo, TemporalidadId } from "@/types/chart";
+import {
+  ESCALAS,
+  TEMPORALIDADES,
+  TIPOS_GRAFICO,
+  type EscalaId,
+  type EstadoGrafico,
+  type IndicadorActivo,
+  type TemporalidadId,
+  type TipoGraficoId,
+} from "@/types/chart";
 
 const CLAVE = "vistalocal.dibujos.v1";
 
@@ -132,4 +141,98 @@ export function guardarIndicadores(ticker: string, indicadores: IndicadorActivo[
   if (indicadores.length === 0) delete mapa[ticker];
   else mapa[ticker] = indicadores;
   localStorage.setItem(CLAVE_INDICADORES, JSON.stringify(mapa));
+}
+
+// ── Vista de cada gráfico (zoom y posición) ───────────────────────────────
+// Se guarda por símbolo + temporalidad. Si estabas mirando las últimas velas,
+// al volver se conserva el zoom pero se muestran las velas más recientes; si
+// estabas en una zona del pasado, se vuelve exactamente a esas fechas.
+
+const CLAVE_VISTAS = "vistalocal.vistas.v1";
+
+export interface VistaGuardada {
+  /** Tiempo (s) de la primera y la última vela visibles. */
+  desde: number;
+  hasta: number;
+  /** Velas visibles de ancho (zoom). */
+  ancho: number;
+  /** Espacio vacío a la derecha de la última vela, en velas. */
+  margen: number;
+  /** true si se estaban viendo las últimas velas. */
+  alFinal: boolean;
+}
+
+function leerVistas(): Record<string, VistaGuardada> {
+  try {
+    const datos = JSON.parse(localStorage.getItem(CLAVE_VISTAS) ?? "{}") as Record<string, unknown>;
+    const mapa: Record<string, VistaGuardada> = {};
+    for (const [clave, valor] of Object.entries(datos ?? {})) {
+      const vista = valor as Partial<VistaGuardada>;
+      if (
+        typeof vista?.desde === "number" &&
+        typeof vista.hasta === "number" &&
+        typeof vista.ancho === "number" &&
+        typeof vista.margen === "number" &&
+        typeof vista.alFinal === "boolean" &&
+        Number.isFinite(vista.ancho) &&
+        vista.ancho > 0
+      ) {
+        mapa[clave] = vista as VistaGuardada;
+      }
+    }
+    return mapa;
+  } catch {
+    return {};
+  }
+}
+
+export function cargarVista(clave: string): VistaGuardada | null {
+  return leerVistas()[clave] ?? null;
+}
+
+export function guardarVista(clave: string, vista: VistaGuardada): void {
+  const mapa = leerVistas();
+  mapa[clave] = vista;
+  localStorage.setItem(CLAVE_VISTAS, JSON.stringify(mapa));
+}
+
+// ── Último gráfico abierto ────────────────────────────────────────────────
+// Al abrir la app vuelves al mismo símbolo, temporalidad, tipo de gráfico,
+// escala y comparaciones que tenías al cerrarla.
+
+const CLAVE_SESION = "vistalocal.sesion.v1";
+
+export type SesionGuardada = Pick<
+  EstadoGrafico,
+  "ticker" | "temporalidad" | "tipo" | "escala" | "cuadricula" | "comparaciones"
+>;
+
+export function cargarSesion(): Partial<SesionGuardada> {
+  try {
+    const crudo = JSON.parse(localStorage.getItem(CLAVE_SESION) ?? "{}") as Partial<Record<keyof SesionGuardada, unknown>>;
+    const sesion: Partial<SesionGuardada> = {};
+    if (typeof crudo.ticker === "string" && crudo.ticker.trim()) sesion.ticker = crudo.ticker;
+    if (TEMPORALIDADES.some((item) => item.id === crudo.temporalidad)) sesion.temporalidad = crudo.temporalidad as TemporalidadId;
+    if (TIPOS_GRAFICO.some((item) => item.id === crudo.tipo)) sesion.tipo = crudo.tipo as TipoGraficoId;
+    if (ESCALAS.some((item) => item.id === crudo.escala)) sesion.escala = crudo.escala as EscalaId;
+    if (typeof crudo.cuadricula === "boolean") sesion.cuadricula = crudo.cuadricula;
+    if (Array.isArray(crudo.comparaciones)) {
+      sesion.comparaciones = crudo.comparaciones.filter((item): item is string => typeof item === "string").slice(0, 3);
+    }
+    return sesion;
+  } catch {
+    return {};
+  }
+}
+
+export function guardarSesion(estado: EstadoGrafico): void {
+  const sesion: SesionGuardada = {
+    ticker: estado.ticker,
+    temporalidad: estado.temporalidad,
+    tipo: estado.tipo,
+    escala: estado.escala,
+    cuadricula: estado.cuadricula,
+    comparaciones: estado.comparaciones,
+  };
+  localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
 }

@@ -28,6 +28,46 @@ import type { Vela } from "@/types/market";
 
 export { colorIndicador } from "@/data/indicators";
 
+/**
+ * Modo «reciclar»: en vez de crear series nuevas se reutilizan las que ya están
+ * en el gráfico, en el mismo orden, y solo se les cambian los datos. Así una
+ * actualización de precios no borra paneles ni cambia su altura.
+ */
+let reciclaje: { series: readonly ISeriesApi<SeriesType>[]; indice: number } | null = null;
+
+class Desajuste extends Error {}
+
+function reciclar(datos: Parameters<ISeriesApi<SeriesType>["setData"]>[0]): ISeriesApi<SeriesType> | null {
+  if (!reciclaje) return null;
+  const serie = reciclaje.series[reciclaje.indice];
+  if (!serie) throw new Desajuste();
+  reciclaje.indice += 1;
+  serie.setData(datos);
+  return serie;
+}
+
+/**
+ * Actualiza los datos de los indicadores ya pintados. Devuelve false si las
+ * series no encajan (p. ej. ahora hay datos donde antes no) y hay que repintarlos.
+ */
+export function actualizarIndicadores(
+  grafico: IChartApi,
+  velas: Vela[],
+  lista: readonly IndicadorActivo[],
+  previas: readonly ISeriesApi<SeriesType>[],
+): boolean {
+  reciclaje = { series: previas, indice: 0 };
+  try {
+    montarIndicadores(grafico, velas, lista);
+    return reciclaje.indice === previas.length;
+  } catch (error) {
+    if (error instanceof Desajuste) return false;
+    throw error;
+  } finally {
+    reciclaje = null;
+  }
+}
+
 export function montarIndicadores(
   grafico: IChartApi,
   velas: Vela[],
@@ -87,6 +127,7 @@ function linea(
   if (!estilo.visible) return null;
   const datos = aPuntos(velas, valores);
   if (datos.length === 0) return null;
+  if (reciclaje) return reciclar(datos);
   const serie = grafico.addSeries(
     LineSeries,
     {
@@ -104,7 +145,8 @@ function linea(
 }
 
 function niveles(serie: ISeriesApi<SeriesType>, precios: number[], estilo: EstiloLineaIndicador) {
-  if (!estilo.visible) return;
+  // Al reciclar, la serie ya tiene sus líneas de nivel.
+  if (!estilo.visible || reciclaje) return;
   for (const precio of precios) {
     serie.createPriceLine({
       price: precio,
@@ -185,7 +227,10 @@ function seriesDe(
         ...punto,
         color: translucido(punto.value >= 0 ? sube.color : baja.color, 0.7),
       }));
-    if (histograma.length > 0) {
+    if (histograma.length > 0 && reciclaje) {
+      const barras = reciclar(histograma);
+      if (barras) creadas.push(barras);
+    } else if (histograma.length > 0) {
       const barras = grafico.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
       barras.setData(histograma);
       creadas.push(barras);

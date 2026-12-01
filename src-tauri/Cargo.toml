@@ -1,6 +1,6 @@
 [package]
 name = "vistalocal"
-version = "0.2.0"
+version = "0.2.1"
 description = "VistaLocal: gráficos financieros locales"
 authors = ["Ence"]
 edition = "2024"

@@ -19,7 +19,13 @@ import { nombreCortoIndicador, nombreIndicador, resumenIndicador } from "@/data/
 import { IconoEngranaje, IconoOjo } from "@/components/icons/Icons";
 import { obtenerSimbolo } from "@/data/symbols";
 import { formatoCambio, formatoFecha, formatoPrecio, formatoVolumen } from "@/lib/chart/format";
-import { colorIndicador, estirarPaneles, montarIndicadores } from "@/lib/chart/pintarIndicadores";
+import {
+  actualizarIndicadores,
+  colorIndicador,
+  estirarPaneles,
+  montarIndicadores,
+} from "@/lib/chart/pintarIndicadores";
+import { cargarVista, claveDibujos, guardarVista } from "@/lib/drawings/storage";
 import { esIntradia } from "@/lib/chart/sampleData";
 import { crearSeriePrincipal, datosDeSerie } from "@/lib/chart/series";
 import { opcionesGrafico, opcionesVolumen } from "@/lib/chart/theme";
@@ -68,6 +74,32 @@ export function ChartView() {
   /** Símbolo + temporalidad + tipo ya pintados: si no cambian, una actualización solo refresca velas. */
   const firmaPintadaRef = useRef("");
   const actualizacion = useActualizacion();
+  /** Gráfico (símbolo|temporalidad) cuya vista se está mostrando; vacío mientras carga otro. */
+  const vistaClaveRef = useRef("");
+  const firmaIndicadoresRef = useRef("");
+
+  /** Guarda en local el zoom y la posición del gráfico que se está viendo. */
+  const guardarVistaRef = useRef<() => void>(() => undefined);
+  guardarVistaRef.current = () => {
+    const clave = vistaClaveRef.current;
+    const grafico = graficoRef.current;
+    const velas = velasRef.current;
+    if (!clave || !grafico || velas.length === 0) return;
+    const rango = grafico.timeScale().getVisibleLogicalRange();
+    if (!rango) return;
+    const ultimo = velas.length - 1;
+    const acotar = (indice: number) => Math.min(ultimo, Math.max(0, Math.round(indice)));
+    const primera = velas[acotar(rango.from)];
+    const ultimaVisible = velas[acotar(rango.to)];
+    if (!primera || !ultimaVisible) return;
+    guardarVista(clave, {
+      desde: Number(primera.time),
+      hasta: Number(ultimaVisible.time),
+      ancho: rango.to - rango.from,
+      margen: rango.to - ultimo,
+      alFinal: rango.to >= ultimo - 0.5,
+    });
+  };
   const tema = useTema();
   const fondo = useFondo();
   const colores = coloresGrafico(tema, fondo);
@@ -138,7 +170,21 @@ export function ChartView() {
     graficoRef.current = grafico;
     volumenRef.current = volumen;
 
+    // Cada vez que haces zoom o te desplazas, se guarda la vista (con una pequeña espera).
+    let espera = 0;
+    const alCambiarVista = () => {
+      window.clearTimeout(espera);
+      espera = window.setTimeout(() => guardarVistaRef.current(), 400);
+    };
+    const alSalir = () => guardarVistaRef.current();
+    grafico.timeScale().subscribeVisibleLogicalRangeChange(alCambiarVista);
+    window.addEventListener("pagehide", alSalir);
+
     return () => {
+      window.clearTimeout(espera);
+      guardarVistaRef.current();
+      window.removeEventListener("pagehide", alSalir);
+      grafico.timeScale().unsubscribeVisibleLogicalRangeChange(alCambiarVista);
       grafico.unsubscribeCrosshairMove(alMover);
       grafico.remove();
       graficoRef.current = null;
@@ -284,6 +330,9 @@ export function ChartView() {
     const clave = claveMercado(estado.ticker, estado.temporalidad, estado.comparaciones);
     const listo = mercado && mercado.clave === clave ? mercado : null;
     if (!listo) {
+      // Antes de vaciar el gráfico se guarda la vista del que se deja.
+      guardarVistaRef.current();
+      vistaClaveRef.current = "";
       serieRef.current?.setData([]);
       volumen.setData([]);
       velasRef.current = [];
@@ -338,12 +387,9 @@ export function ChartView() {
     });
 
     estirarPaneles(grafico);
-    if (esIntradia(estado.temporalidad)) {
-      const total = velas.length;
-      grafico.timeScale().setVisibleLogicalRange({ from: Math.max(0, total - 140), to: total + 5 });
-    } else {
-      grafico.timeScale().fitContent();
-    }
+    const claveVista = claveDibujos(estado.ticker, estado.temporalidad);
+    encuadrar(grafico, velas, esIntradia(estado.temporalidad), claveVista);
+    vistaClaveRef.current = claveVista;
     principal.priceScale().applyOptions({ mode: MODO_ESCALA[estado.escala] });
     publicarRef.current(null);
     puenteRef.current();
@@ -353,6 +399,18 @@ export function ChartView() {
     const grafico = graficoRef.current;
     const volumen = volumenRef.current;
     if (!grafico || !volumen) return;
+    const clave = claveMercado(estado.ticker, estado.temporalidad, estado.comparaciones);
+    const listo = mercado && mercado.clave === clave && mercado.velas.length > 0 ? mercado : null;
+    const firma = listo ? `${clave}|${JSON.stringify(estado.indicadores)}` : "";
+    // Actualización de precios con los mismos indicadores: solo cambian los datos,
+    // sin tocar paneles ni alturas.
+    if (
+      listo?.refresco &&
+      firma === firmaIndicadoresRef.current &&
+      actualizarIndicadores(grafico, listo.velas, estado.indicadores, indicadoresSerieRef.current)
+    ) {
+      return;
+    }
     for (const serie of indicadoresSerieRef.current) {
       try {
         grafico.removeSeries(serie);
@@ -361,12 +419,12 @@ export function ChartView() {
       }
     }
     indicadoresSerieRef.current = [];
-    const clave = claveMercado(estado.ticker, estado.temporalidad, estado.comparaciones);
-    if (!mercado || mercado.clave !== clave || mercado.velas.length === 0) {
+    firmaIndicadoresRef.current = firma;
+    if (!listo) {
       estirarPaneles(grafico);
       return;
     }
-    indicadoresSerieRef.current = montarIndicadores(grafico, mercado.velas, estado.indicadores);
+    indicadoresSerieRef.current = montarIndicadores(grafico, listo.velas, estado.indicadores);
     volumen.moveToPane(1);
     estirarPaneles(grafico);
   }, [mercado, estado.indicadores, estado.ticker, estado.temporalidad, estado.comparaciones]);
@@ -568,6 +626,42 @@ interface MercadoCargado {
   extras: Vela[][];
   /** true si viene de la actualización automática (no hay que reencuadrar el gráfico). */
   refresco?: boolean;
+}
+
+/** Recupera el zoom y la posición guardados para este gráfico; si no hay, usa el encuadre por defecto. */
+function encuadrar(grafico: IChartApi, velas: Vela[], intradia: boolean, clave: string) {
+  const escala = grafico.timeScale();
+  const total = velas.length;
+  const ultimo = total - 1;
+  const vista = cargarVista(clave);
+  if (vista && total > 0) {
+    if (vista.alFinal) {
+      // Estabas en las últimas velas: mismo zoom, mostrando lo más reciente.
+      escala.setVisibleLogicalRange({ from: ultimo + vista.margen - vista.ancho, to: ultimo + vista.margen });
+      return;
+    }
+    const desde = indicePorTiempo(velas, vista.desde);
+    const hasta = indicePorTiempo(velas, vista.hasta);
+    if (desde !== null && hasta !== null && hasta > desde) {
+      escala.setVisibleLogicalRange({ from: desde, to: hasta });
+      return;
+    }
+  }
+  if (intradia) escala.setVisibleLogicalRange({ from: Math.max(0, total - 140), to: total + 5 });
+  else escala.fitContent();
+}
+
+/** Primera vela con tiempo >= `tiempo` (búsqueda binaria), o null si queda fuera de los datos. */
+function indicePorTiempo(velas: Vela[], tiempo: number): number | null {
+  if (velas.length === 0 || tiempo > Number(velas[velas.length - 1]?.time)) return null;
+  let bajo = 0;
+  let alto = velas.length - 1;
+  while (bajo < alto) {
+    const medio = (bajo + alto) >> 1;
+    if (Number(velas[medio]?.time) < tiempo) bajo = medio + 1;
+    else alto = medio;
+  }
+  return bajo;
 }
 
 function barraVolumen(vela: Vela) {

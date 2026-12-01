@@ -31,7 +31,7 @@ Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico
 | 📊 **14 indicadores, configurables** | SMA, EMA, Bollinger, RSI, MACD, Estocástico, Ichimoku, Supertrend, VWAP, ATR, CCI, OBV, VWMA y volumen. **Tú eliges los valores**: una media de 50 o de 200 sesiones, un RSI de 9… y puedes repetir el mismo indicador con valores distintos |
 | 🟢 **Precios en directo** | Se actualizan solos (cada 30 s en 1m/5m, 1 min en intradía, 2 min en diario) sin mover tu zoom ni tus dibujos. Se pausa con un clic |
 | 🎨 **Estilo de cada línea** | Color, grosor, trazo y visibilidad de cada línea de cada indicador (bandas de Bollinger, MACD/señal/histograma, Ichimoku…) |
-| 💾 **Todo se guarda solo** | Dibujos por símbolo y temporalidad; indicadores por símbolo |
+| 💾 **Todo se guarda solo** | Cada gráfico recuerda sus dibujos, sus indicadores (con valores y colores) y tu zoom. Al abrir la app vuelves al último gráfico que tenías |
 | 🔁 **Comparar símbolos** | Hasta 3 tickers superpuestos en escala porcentual |
 | 🌗 **Tema claro y oscuro** | Y fondos pastel si prefieres algo más suave |
 | ↩️ **Deshacer / rehacer** | Hasta 100 pasos |
@@ -144,7 +144,7 @@ Mientras la app está abierta, los precios **se actualizan solos**. En la barra 
 | 1D | 2 min |
 | 1W, 1M | 5 min |
 
-- La vela en curso se mueve y aparecen velas nuevas. Si estás viendo la última vela, el gráfico avanza solo; si estás mirando el pasado, **no te mueve de sitio**.
+- La vela en curso se mueve y aparecen velas nuevas **sin que se mueva la pantalla**: se mantienen el zoom, la zona que estabas mirando, la altura de los paneles (RSI, MACD…) y los dibujos. Solo si estás viendo la última vela, el gráfico avanza para enseñarte la nueva (como en cualquier plataforma).
 - ⟳ actualiza al momento y ⏸ pausa o reanuda la actualización (la app recuerda tu elección).
 - Con la ventana minimizada no se hacen peticiones; al volver se pone al día.
 - Yahoo Finance da datos gratuitos que, según el mercado, pueden llevar **unos 15 minutos de retraso**.
@@ -206,8 +206,10 @@ Todo queda en el almacenamiento local (`localStorage`) del navegador o de la ven
 
 | Qué | Clave | Se guarda por |
 |---|---|---|
-| Dibujos | `vistalocal.dibujos.v1` | símbolo + temporalidad (`AAPL\|1D`) |
-| Indicadores | `vistalocal.indicadores.v1` | símbolo (`AAPL`) |
+| Dibujos (puntos, color, grosor, trazo, opacidad, texto, bloqueo, visibilidad) | `vistalocal.dibujos.v1` | símbolo + temporalidad (`AAPL\|1D`) |
+| Indicadores (parámetros, fuente, color/grosor/trazo de cada línea, visibilidad) | `vistalocal.indicadores.v1` | símbolo (`AAPL`) |
+| Zoom y posición del gráfico | `vistalocal.vistas.v1` | símbolo + temporalidad |
+| Último gráfico abierto (símbolo, temporalidad, tipo, escala, cuadrícula, comparaciones) | `vistalocal.sesion.v1` | — |
 | Indicadores favoritos | `vistalocal.indicadores.favoritos` | — |
 | Actualización automática activada | `vistalocal.autoactualizar` | — |
 
