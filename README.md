@@ -12,7 +12,7 @@ Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico
 ![Lightweight Charts](https://img.shields.io/badge/Lightweight%20Charts-5-131722)
 ![Sin cuentas](https://img.shields.io/badge/cuentas-ninguna-089981)
 
-[Instalación en 3 pasos](#-instalación-en-3-pasos) ·
+[Instalación](#-instalación) ·
 [Cómo se usa](#-cómo-se-usa) ·
 [Atajos](#️-atajos-de-teclado) ·
 [Problemas frecuentes](#-problemas-frecuentes)
@@ -39,73 +39,80 @@ Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico
 
 ---
 
-## 🚀 Instalación en 3 pasos
+## 📥 Instalación
 
-> Solo necesitas **Node.js**. Nada más.
+### Opción 1 · Descargar el instalador (recomendada)
 
-### 1. Instala Node.js
+Sin terminal, sin Node.js y sin nada técnico: se instala como cualquier otro programa.
 
-Descarga la versión **LTS** (22 o superior) de **<https://nodejs.org>** e instálala con las opciones por defecto.
+1. Entra en **[Releases](https://github.com/InversorIbex/analisislocal/releases/latest)**.
+2. En *Assets*, descarga el archivo de tu sistema:
 
-Para comprobarlo, abre una terminal (en Windows: tecla <kbd>Win</kbd>, escribe `cmd`, <kbd>Intro</kbd>) y escribe:
+   | Sistema | Descarga |
+   |---|---|
+   | 🪟 **Windows 10 / 11** | `VistaLocal_x.y.z_x64-setup.exe` |
+   | 🍎 **macOS** (Intel y Apple Silicon) | `VistaLocal_x.y.z_universal.dmg` |
+   | 🐧 **Linux** | `.AppImage` (cualquier distribución) · `.deb` (Ubuntu/Debian) · `.rpm` (Fedora) |
 
-```bash
-node -v
-```
-
-Si ves algo como `v22.x.x`, ya está.
-
-### 2. Descarga VistaLocal
-
-**Opción fácil:** en la página del repositorio pulsa **Code → Download ZIP** y descomprímelo donde quieras (por ejemplo, en `Documentos`).
-
-**Opción con Git:**
-
-```bash
-git clone https://github.com/InversorIbex/analisislocal.git
-cd analisislocal
-```
-
-### 3. Ábrelo
-
-| Sistema | Qué hacer |
-|---|---|
-| 🪟 **Windows** | Doble clic en **`iniciar.bat`** |
-| 🍎 **macOS** / 🐧 **Linux** | En una terminal dentro de la carpeta: `./iniciar.sh` |
-
-La primera vez instala las dependencias (1 o 2 minutos). Después se abre el navegador en **<http://localhost:1420>** y ya puedes usarlo.
-
-> 💡 Deja abierta la ventana negra de la terminal mientras uses la app. Para salir, ciérrala.
+3. Ábrelo y sigue el asistente. VistaLocal aparecerá en el menú Inicio o en Aplicaciones.
 
 <details>
-<summary><b>Prefiero hacerlo a mano</b></summary>
+<summary><b>🪟 Windows dice «Windows protegió su PC»</b></summary>
 
-```bash
-npm install      # solo la primera vez
-npm run dev      # arranca en http://localhost:1420
-```
-
+Sale porque la app no tiene firma digital de pago, no porque tenga nada malo. Pulsa **Más información → Ejecutar de todas formas**. Solo pasa la primera vez.
 </details>
 
----
+<details>
+<summary><b>🍎 macOS dice que no se puede abrir porque es de un desarrollador no identificado</b></summary>
 
-## 🖥️ Versión de escritorio (opcional, para desarrolladores)
+Arrastra VistaLocal a *Aplicaciones* y después:
 
-VistaLocal también funciona como app de escritorio con [Tauri](https://tauri.app), en su propia ventana y sin navegador.
+- **Clic derecho** sobre la app → **Abrir** → **Abrir**, o
+- **Ajustes del Sistema → Privacidad y seguridad** → baja hasta el aviso de VistaLocal → **Abrir igualmente**.
 
-**Requisitos extra:**
+Si macOS dice que la app «está dañada», ejecuta en la Terminal `xattr -cr /Applications/VistaLocal.app` y vuelve a abrirla.
+</details>
+
+<details>
+<summary><b>🐧 Linux: el AppImage no arranca</b></summary>
+
+Dale permiso de ejecución: `chmod +x VistaLocal_*.AppImage` y ábrelo con doble clic o desde la terminal.
+</details>
+
+### Opción 2 · Usarlo en el navegador desde el código
+
+Útil si quieres la última versión del repositorio o modificar la app. Solo necesitas **Node.js**.
+
+1. Instala **[Node.js](https://nodejs.org)** LTS (22 o superior). Para comprobarlo: `node -v`.
+2. Descarga el código: **Code → Download ZIP** (y descomprímelo) o
+   ```bash
+   git clone https://github.com/InversorIbex/analisislocal.git
+   ```
+3. Ábrelo:
+
+   | Sistema | Qué hacer |
+   |---|---|
+   | 🪟 Windows | Doble clic en **`iniciar.bat`** |
+   | 🍎 macOS / 🐧 Linux | En una terminal dentro de la carpeta: `./iniciar.sh` |
+
+La primera vez instala las dependencias (1 o 2 minutos). Después se abre **<http://localhost:1420>** en tu navegador.
+
+> 💡 Deja abierta la ventana de la terminal mientras uses la app. Para salir, ciérrala.
+
+### Opción 3 · Compilar la app de escritorio tú mismo
+
+Para desarrolladores. Además de Node.js necesitas:
 
 - [Rust](https://www.rust-lang.org/tools/install) (stable)
-- **Windows:** [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) con la carga de trabajo *Desarrollo para el escritorio con C++*. WebView2 ya viene con Windows 10 y 11.
+- **Windows:** [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) con *Desarrollo para el escritorio con C++* (WebView2 ya viene con Windows 10 y 11)
 - **macOS:** `xcode-select --install`
-- **Linux:** consulta los [requisitos previos de Tauri](https://tauri.app/start/prerequisites/)
+- **Linux:** los [requisitos previos de Tauri](https://tauri.app/start/prerequisites/)
 
 ```bash
 npm install
-npm run tauri dev
+npm run tauri dev     # la app en modo desarrollo
+npm run tauri build   # genera el instalador en src-tauri/target/release/bundle/
 ```
-
-> ⚠️ **Estado actual:** los datos de mercado pasan por el proxy del servidor de desarrollo de Vite. Funcionan en `npm run dev` y en `npm run tauri dev`, pero **un instalador generado con `npm run tauri build` todavía no puede descargar precios**. Hasta que eso se resuelva, usa los modos anteriores.
 
 ---
 
@@ -204,23 +211,24 @@ Todo queda en el almacenamiento local (`localStorage`) del navegador o de la ven
 | Indicadores favoritos | `vistalocal.indicadores.favoritos` | — |
 | Actualización automática activada | `vistalocal.autoactualizar` | — |
 
+**En la app instalada** los datos viven en la carpeta de la app (`com.vistalocal.app`). En Windows: `%LOCALAPPDATA%\com.vistalocal.app`. Se conservan al actualizar a una versión nueva.
+
 > ⚠️ **Ten en cuenta:**
-> - Si **borras los datos de navegación** de `localhost`, se borran también tus dibujos.
-> - El navegador y la app de escritorio **no comparten datos**: cada uno tiene su propio almacenamiento.
-> - Usa siempre el mismo navegador y la misma dirección (`http://localhost:1420`).
+> - La app instalada y la versión de navegador **no comparten datos**: cada una tiene su propio almacenamiento.
+> - En la versión de navegador, si **borras los datos de navegación** de `localhost` se borran también tus dibujos. Usa siempre el mismo navegador y la misma dirección (`http://localhost:1420`).
 
 ---
 
 ## 🧰 Problemas frecuentes
 
 <details>
-<summary><b>«node» no se reconoce como un comando</b></summary>
+<summary><b>Versión de navegador: «node» no se reconoce como un comando</b></summary>
 
 Node.js no está instalado o la terminal se abrió antes de instalarlo. Instálalo desde <https://nodejs.org>, **cierra y vuelve a abrir** la terminal y prueba otra vez.
 </details>
 
 <details>
-<summary><b>Port 1420 is already in use</b></summary>
+<summary><b>Versión de navegador: «Port 1420 is already in use»</b></summary>
 
 Ya hay otra copia de VistaLocal abierta. Cierra la otra ventana de terminal o abre directamente <http://localhost:1420>.
 </details>
@@ -236,7 +244,7 @@ Ya hay otra copia de VistaLocal abierta. Cierra la otra ventana de terminal o ab
 <details>
 <summary><b>He perdido mis dibujos</b></summary>
 
-¿Has cambiado de navegador, de puerto o has borrado los datos de navegación? Los dibujos están en el almacenamiento de `http://localhost:1420` de ese navegador concreto. Recuerda también que los dibujos se guardan **por temporalidad**: una línea hecha en diario no aparece en 1H.
+¿Has pasado de la versión de navegador a la app instalada (o al revés), cambiado de navegador o borrado los datos de navegación? Cada una guarda sus propios dibujos. Recuerda también que los dibujos se guardan **por temporalidad**: una línea hecha en diario no aparece en 1H.
 </details>
 
 ---
@@ -257,10 +265,11 @@ analisislocal/
 │   ├── lib/
 │   │   ├── chart/             Cálculo y pintado de indicadores, temas, series
 │   │   ├── drawings/          Geometría, pintado en canvas y guardado local
-│   │   └── market/            Descarga de datos de Yahoo Finance
+│   │   └── market/            Descarga de datos de Yahoo Finance (Rust o proxy)
 │   ├── state/                 Estado del gráfico (deshacer/rehacer, tema…)
 │   └── types/
-└── src-tauri/                 Envoltorio de escritorio (Rust + Tauri 2)
+├── src-tauri/                 App de escritorio (Rust + Tauri 2) y descarga de precios
+└── .github/workflows/         Compilación automática de los instaladores
 ```
 
 ### Scripts
@@ -271,6 +280,26 @@ analisislocal/
 | `npm run build` | Comprueba tipos y genera `dist/` |
 | `npm run preview` | Sirve la versión compilada (con el mismo proxy de datos) |
 | `npm run tauri dev` | App de escritorio en modo desarrollo |
+| `npm run tauri build` | Genera el instalador de tu sistema en `src-tauri/target/release/bundle/` |
+
+### Publicar una versión nueva
+
+Los instaladores de Windows, macOS y Linux se compilan solos en GitHub Actions (`.github/workflows/release.yml`):
+
+1. Sube el número de versión en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml`.
+2. Crea y sube la etiqueta:
+   ```bash
+   git tag v0.3.0
+   git push origin v0.3.0
+   ```
+3. En unos 15 minutos aparece un **borrador** en *Releases* con los instaladores. Revísalo y pulsa **Publish release**.
+
+### Cómo llegan los precios
+
+| Modo | Camino |
+|---|---|
+| App instalada / `tauri dev` | La app pide los datos a Yahoo desde Rust (`src-tauri/src/lib.rs`, comando `yahoo`) |
+| Navegador (`npm run dev`) | Proxy del servidor de Vite (`/api/mercado`, `/api/buscar`), porque Yahoo no admite llamadas directas desde una web (CORS) |
 
 ---
 

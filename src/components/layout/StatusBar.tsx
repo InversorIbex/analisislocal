@@ -17,7 +17,7 @@ export function StatusBar() {
   const { estado, herramienta } = useChartSession();
   const lectura = useLectura();
   const carga = useCarga();
-  const [info, setInfo] = useState("VistaLocal 0.1.0");
+  const [info, setInfo] = useState("VistaLocal 0.2.0");
   const alcista = lectura.cambio >= 0;
   const herramientaActiva = herramienta !== "crosshair" && herramienta !== "cursor";
 

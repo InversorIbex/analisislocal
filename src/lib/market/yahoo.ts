@@ -1,4 +1,5 @@
 import type { Pais, Simbolo } from "@/data/symbols";
+import { pedirYahoo } from "@/lib/market/peticion";
 import type { TemporalidadId } from "@/types/chart";
 import type { Vela } from "@/types/market";
 import type { UTCTimestamp } from "lightweight-charts";
@@ -85,9 +86,18 @@ export async function cargarVelas(
   const guardada = cache.get(clave);
   if (!forzar && guardada && Date.now() - guardada.at < TTL) return guardada.velas;
 
-  const url = `/api/mercado/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${peticion.interval}&range=${peticion.range}&includePrePost=false`;
-  const respuesta = await fetch(url, { signal, headers: { Accept: "application/json" } });
-  if (!respuesta.ok) throw new Error("Yahoo no ha respondido. Prueba de nuevo en unos segundos.");
+  const ruta = `/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${peticion.interval}&range=${peticion.range}&includePrePost=false`;
+  const respuesta = await pedirYahoo("mercado", ruta, signal);
+  if (!respuesta.ok) {
+    // Para un ticker inexistente Yahoo responde 404 con el motivo en el JSON.
+    const detalle = await respuesta
+      .json()
+      .then((cuerpo) => (cuerpo as { chart?: { error?: { description?: string } | null } }).chart?.error?.description)
+      .catch(() => undefined);
+    if (respuesta.status === 404) throw new Error(detalle || `Sin datos de mercado para ${ticker}.`);
+    if (respuesta.status === 429) throw new Error("Yahoo limita las peticiones ahora mismo. Espera un minuto.");
+    throw new Error("Yahoo no ha respondido. Prueba de nuevo en unos segundos.");
+  }
   const json = (await respuesta.json()) as {
     chart?: {
       result?: {
@@ -127,8 +137,8 @@ export async function cargarVelas(
 }
 
 export async function buscarEnMercado(consulta: string, pais?: Pais, signal?: AbortSignal): Promise<Simbolo[]> {
-  const url = `/api/buscar/v1/finance/search?q=${encodeURIComponent(consulta)}&quotesCount=40&newsCount=0&listsCount=0`;
-  const respuesta = await fetch(url, { signal, headers: { Accept: "application/json" } });
+  const ruta = `/v1/finance/search?q=${encodeURIComponent(consulta)}&quotesCount=40&newsCount=0&listsCount=0`;
+  const respuesta = await pedirYahoo("buscar", ruta, signal);
   if (!respuesta.ok) throw new Error("No se ha podido buscar en el mercado.");
   const json = (await respuesta.json()) as { quotes?: CitaYahoo[] };
   const simbolos: Simbolo[] = [];
