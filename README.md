@@ -1,6 +1,6 @@
 # VistaLocal
 
-Aplicación de escritorio para gráficos financieros locales. La interfaz sigue el aspecto y el uso de TradingView, con los datos y los dibujos guardados en el equipo.
+Aplicación de escritorio para gráficos financieros. Datos y los dibujos guardados en el equipo.
 
 ## Requisitos
 
