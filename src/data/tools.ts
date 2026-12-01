@@ -8,6 +8,7 @@ export interface DefinicionHerramienta {
 
 export interface GrupoDibujo {
   id: string;
+  nombre: string;
   herramientas: DefinicionHerramienta[];
 }
 
@@ -19,6 +20,7 @@ export const HERRAMIENTAS_CURSOR: DefinicionHerramienta[] = [
 export const GRUPOS_DIBUJO: GrupoDibujo[] = [
   {
     id: "tendencia",
+    nombre: "Líneas de tendencia",
     herramientas: [
       { id: "trendline", nombre: "Línea de tendencia", atajo: "Alt+T" },
       { id: "extended", nombre: "Línea extendida" },
@@ -34,15 +36,28 @@ export const GRUPOS_DIBUJO: GrupoDibujo[] = [
   },
   {
     id: "fibonacci",
+    nombre: "Gann y Fibonacci",
     herramientas: [
       { id: "fib-retracement", nombre: "Retroceso de Fibonacci", atajo: "Alt+F" },
       { id: "fib-extension", nombre: "Extensión de Fibonacci" },
       { id: "fib-channel", nombre: "Canal de Fibonacci" },
       { id: "fib-timezone", nombre: "Zonas temporales de Fibonacci" },
+      { id: "gann-fan", nombre: "Abanico de Gann" },
+    ],
+  },
+  {
+    id: "patrones",
+    nombre: "Patrones",
+    herramientas: [
+      { id: "xabcd", nombre: "Patrón XABCD (armónico)" },
+      { id: "abcd", nombre: "Patrón ABCD" },
+      { id: "head-shoulders", nombre: "Hombro-cabeza-hombro" },
+      { id: "elliott", nombre: "Onda de impulso de Elliott (12345)" },
     ],
   },
   {
     id: "formas",
+    nombre: "Formas",
     herramientas: [
       { id: "rectangle", nombre: "Rectángulo" },
       { id: "triangle", nombre: "Triángulo" },
@@ -53,16 +68,19 @@ export const GRUPOS_DIBUJO: GrupoDibujo[] = [
   },
   {
     id: "anotacion",
+    nombre: "Anotaciones",
     herramientas: [
       { id: "text", nombre: "Texto" },
       { id: "note", nombre: "Nota" },
       { id: "price-label", nombre: "Etiqueta de precio" },
       { id: "arrow-up", nombre: "Flecha arriba" },
       { id: "arrow-down", nombre: "Flecha abajo" },
+      { id: "flag", nombre: "Bandera" },
     ],
   },
   {
     id: "posicion",
+    nombre: "Posiciones",
     herramientas: [
       { id: "long", nombre: "Posición larga" },
       { id: "short", nombre: "Posición corta" },
@@ -70,10 +88,12 @@ export const GRUPOS_DIBUJO: GrupoDibujo[] = [
   },
   {
     id: "medicion",
+    nombre: "Medición",
     herramientas: [
       { id: "measure", nombre: "Medidor de precio y tiempo" },
       { id: "price-range", nombre: "Rango de precio" },
       { id: "date-range", nombre: "Rango de fechas" },
+      { id: "date-price-range", nombre: "Rango de fechas y precio" },
     ],
   },
 ];

@@ -44,7 +44,33 @@ const DIBUJO = new Set<HerramientaId>([
   "arrow-down",
   "price-range",
   "date-range",
+  "date-price-range",
+  "gann-fan",
+  "flag",
+  "abcd",
+  "xabcd",
+  "elliott",
+  "head-shoulders",
 ]);
+
+/** Patrones de varios puntos que se dibujan como una polilínea con etiquetas. */
+export const PATRONES: Partial<Record<HerramientaId, { puntos: number; etiquetas: string[] }>> = {
+  abcd: { puntos: 4, etiquetas: ["A", "B", "C", "D"] },
+  xabcd: { puntos: 5, etiquetas: ["X", "A", "B", "C", "D"] },
+  elliott: { puntos: 6, etiquetas: ["0", "1", "2", "3", "4", "5"] },
+  "head-shoulders": { puntos: 7, etiquetas: ["", "Hombro izq.", "", "Cabeza", "", "Hombro der.", ""] },
+};
+
+/** Rayos del abanico de Gann: salen de A y pasan por la caja definida por A y B. */
+export function rayosGann(a: XY, b: XY): { hacia: XY; etiqueta: string }[] {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const salida: { hacia: XY; etiqueta: string }[] = [];
+  for (const r of [8, 4, 3, 2]) salida.push({ hacia: { x: a.x + dx / r, y: a.y + dy }, etiqueta: `${r}x1` });
+  salida.push({ hacia: b, etiqueta: "1x1" });
+  for (const r of [2, 3, 4, 8]) salida.push({ hacia: { x: a.x + dx, y: a.y + dy / r }, etiqueta: `1x${r}` });
+  return salida;
+}
 
 export const NIVELES_RETROCESO = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
 export const NIVELES_EXTENSION = [0, 0.618, 1, 1.618, 2.618] as const;
@@ -54,6 +80,8 @@ export function esHerramientaDibujo(id: HerramientaId): boolean {
 }
 
 export function puntosNecesarios(tipo: HerramientaId): number {
+  const patron = PATRONES[tipo];
+  if (patron) return patron.puntos;
   if (
     tipo === "channel" ||
     tipo === "fib-extension" ||
@@ -72,7 +100,8 @@ export function puntosNecesarios(tipo: HerramientaId): number {
     tipo === "crossline" ||
     tipo === "price-label" ||
     tipo === "arrow-up" ||
-    tipo === "arrow-down"
+    tipo === "arrow-down" ||
+    tipo === "flag"
   ) {
     return 1;
   }
@@ -86,10 +115,12 @@ export function estiloInicial(tipo: HerramientaId): EstiloDibujo {
     tipo === "fib-extension" ||
     tipo === "fib-channel" ||
     tipo === "fib-timezone" ||
-    tipo === "pitchfork"
+    tipo === "pitchfork" ||
+    tipo === "gann-fan"
   ) {
-    color = "#f2a900";
-  } else if (tipo === "long" || tipo === "arrow-up") color = "#089981";
+    color = "#ff9800";
+  } else if (tipo === "flag") color = "#f23645";
+  else if (PATRONES[tipo]) color = "#2962ff"; else if (tipo === "long" || tipo === "arrow-up") color = "#089981";
   else if (tipo === "short" || tipo === "arrow-down") color = "#f23645";
   else if (tipo === "measure") color = "#b2b5be";
   else if (tipo === "text" || tipo === "note") color = "#d1d4dc";
@@ -130,7 +161,7 @@ export function impactar(
 ): Impacto | null {
   for (let indice = dibujos.length - 1; indice >= 0; indice -= 1) {
     const dibujo = dibujos[indice];
-    if (!dibujo || dibujo.id === "preview") continue;
+    if (!dibujo || dibujo.id === "preview" || dibujo.oculto) continue;
     const puntos = dibujo.puntos
       .map((punto) => proyectar(punto))
       .filter((punto): punto is XY => punto !== null);
@@ -209,9 +240,38 @@ function tocaCuerpo(
     case "arrow-up":
     case "arrow-down":
       return Math.hypot(x - a.x, y - a.y) <= 16;
+    case "date-price-range":
+      return b ? enRecta(x, y, a, b, UMBRAL) : cerca(x, y, a);
+    case "flag":
+      return x >= a.x - 4 && x <= a.x + 22 && y >= a.y - 26 && y <= a.y + 4;
+    case "gann-fan":
+      return b
+        ? rayosGann(a, b).some(({ hacia }) => distancia(x, y, a, extremoRayo(a, hacia, ancho, alto), "segmento") <= UMBRAL)
+        : cerca(x, y, a);
+    case "abcd":
+    case "xabcd":
+    case "elliott":
+    case "head-shoulders":
+      return tocaPolilinea(puntos, x, y) || (dibujo.tipo === "xabcd" && tocaRellenoXabcd(puntos, x, y));
     default:
       return false;
   }
+}
+
+function tocaPolilinea(puntos: XY[], x: number, y: number): boolean {
+  if (puntos.length === 1 && puntos[0]) return cerca(x, y, puntos[0]);
+  for (let indice = 1; indice < puntos.length; indice += 1) {
+    const a = puntos[indice - 1];
+    const b = puntos[indice];
+    if (a && b && distancia(x, y, a, b, "segmento") <= UMBRAL) return true;
+  }
+  return false;
+}
+
+function tocaRellenoXabcd(puntos: XY[], x: number, y: number): boolean {
+  const [px, pa, pb, pc, pd] = puntos;
+  if (px && pa && pb && enTriangulo(x, y, px, pa, pb)) return true;
+  return !!(pb && pc && pd && enTriangulo(x, y, pb, pc, pd));
 }
 
 function tocaCanal(

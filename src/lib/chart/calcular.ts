@@ -232,7 +232,7 @@ export function supertrend(velas: Vela[], periodo = 10, multiplicador = 3) {
   return salida;
 }
 
-export function ichimoku(velas: Vela[]) {
+export function ichimoku(velas: Vela[], periodoTenkan = 9, periodoKijun = 26, periodoSenkou = 52, desplazamiento = 26) {
   const donchian = (periodo: number, desplazamiento: number) => {
     const salida: (number | null)[] = velas.map(() => null);
     for (let indice = periodo - 1; indice < velas.length; indice += 1) {
@@ -249,18 +249,18 @@ export function ichimoku(velas: Vela[]) {
     }
     return salida;
   };
-  const tenkan = donchian(9, 0);
-  const kijun = donchian(26, 0);
+  const tenkan = donchian(periodoTenkan, 0);
+  const kijun = donchian(periodoKijun, 0);
   const spanA: (number | null)[] = velas.map(() => null);
-  const spanB = donchian(52, 26);
+  const spanB = donchian(periodoSenkou, desplazamiento);
   for (let indice = 0; indice < velas.length; indice += 1) {
     const a = tenkan[indice];
     const b = kijun[indice];
     if (a == null || b == null) continue;
-    const destino = indice + 26;
+    const destino = indice + desplazamiento;
     if (destino < velas.length) spanA[destino] = (a + b) / 2;
   }
-  const chikou: (number | null)[] = velas.map((_, indice) => velas[indice + 26]?.close ?? null);
+  const chikou: (number | null)[] = velas.map((_, indice) => velas[indice + desplazamiento]?.close ?? null);
   return { tenkan, kijun, spanA, spanB, chikou };
 }
 

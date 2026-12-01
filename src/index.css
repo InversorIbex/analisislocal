@@ -91,6 +91,17 @@ textarea {
   cursor: move !important;
 }
 
+.cursor-cruz[data-sobre-dibujo="1"],
+.cursor-cruz[data-sobre-dibujo="1"] canvas {
+  cursor: pointer !important;
+}
+
+/* Copia de un dibujo pegada al ratón: flecha de mover en cuatro direcciones. */
+.cursor-mover,
+.cursor-mover canvas {
+  cursor: move !important;
+}
+
 .cursor-texto,
 .cursor-texto canvas {
   cursor: text !important;

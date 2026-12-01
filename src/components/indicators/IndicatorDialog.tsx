@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CATEGORIAS,
+  crearIndicador,
   guardarFavoritos,
   INDICADORES,
   leerFavoritos,
@@ -14,7 +15,7 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
   const [consulta, setConsulta] = useState("");
   const [categoria, setCategoria] = useState<CategoriaIndicador | "favoritos">("favoritos");
   const [favoritos, setFavoritos] = useState<string[]>(() => leerFavoritos());
-  const { estado, alternarIndicador } = useChartSession();
+  const { estado, abrirAjustes } = useChartSession();
 
   useEffect(() => {
     entradaRef.current?.focus();
@@ -51,10 +52,14 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
     });
   };
 
-  const activo = (id: string) => id === "volume" || estado.indicadores.some((item) => item.tipo === id);
-  const nombresActivos = INDICADORES.filter((indicador) => indicador.id !== "volume" && activo(indicador.id)).map(
-    (indicador) => indicador.nombre,
-  );
+  const cuantos = (id: string) => estado.indicadores.filter((item) => item.tipo === id).length;
+  const activo = (id: string) => id === "volume" || cuantos(id) > 0;
+
+  const elegir = (id: string) => {
+    if (id === "volume") return;
+    onCerrar();
+    abrirAjustes({ modo: "nuevo", indicador: crearIndicador(id) });
+  };
 
   return (
     <div
@@ -132,11 +137,18 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                         <button
                           type="button"
                           onClick={() => {
-                            if (indicador.id !== "volume") alternarIndicador(indicador.id);
+                            elegir(indicador.id);
                           }}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <span className="block text-[13px]">{indicador.nombre}</span>
+                          <span className="flex items-center gap-2 text-[13px]">
+                            {indicador.nombre}
+                            {indicador.id !== "volume" && cuantos(indicador.id) > 0 ? (
+                              <span className="rounded bg-tv-accent/20 px-1.5 text-[11px] text-tv-accent">
+                                en el gráfico{cuantos(indicador.id) > 1 ? ` ×${cuantos(indicador.id)}` : ""}
+                              </span>
+                            ) : null}
+                          </span>
                           <span className="block text-[12px] text-tv-muted">
                             {indicador.id === "volume" ? "Siempre visible en su propio panel." : indicador.descripcion}
                           </span>
@@ -160,9 +172,9 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
           </section>
         </div>
         <footer className="shrink-0 border-t border-tv-border px-4 py-2 text-[12px] text-tv-muted">
-          {nombresActivos.length > 0
-            ? `En el gráfico: ${nombresActivos.join(", ")}. Pulsa de nuevo para quitarlo.`
-            : "Pulsa un indicador para dibujarlo. El volumen permanece siempre visible."}
+          Pulsa un indicador para elegir sus valores (p. ej. una media de 50 o 200 sesiones) y añadirlo. Puedes
+          repetir el mismo indicador con valores distintos. Para cambiarlo después, pulsa su nombre en la leyenda del
+          gráfico.
         </footer>
       </div>
     </div>

@@ -1,0 +1,5 @@
+# Normaliza los saltos de línea: el repositorio guarda LF y cada sistema usa el suyo al trabajar.
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf

@@ -54,12 +54,36 @@ export type HerramientaId =
   | "arrow-up"
   | "arrow-down"
   | "price-range"
-  | "date-range";
+  | "date-range"
+  | "date-price-range"
+  | "gann-fan"
+  | "flag"
+  | "abcd"
+  | "xabcd"
+  | "elliott"
+  | "head-shoulders";
+
+export type FuentePrecio = "close" | "open" | "high" | "low" | "hl2" | "hlc3" | "ohlc4";
 
 export interface IndicadorActivo {
   uid: string;
   tipo: string;
-  periodo: number;
+  /** Valores numéricos editables (periodo, desviaciones, niveles…). */
+  params: Record<string, number>;
+  /** Precio sobre el que se calcula, solo en los indicadores que lo admiten. */
+  fuente?: FuentePrecio;
+  /** Estilo de cada línea del indicador (clave = id de la línea, p. ej. "superior", "senal"). */
+  estilos: Record<string, EstiloLineaIndicador>;
+  oculto?: boolean;
+}
+
+export type TrazoLinea = "solid" | "dashed" | "dotted";
+
+export interface EstiloLineaIndicador {
+  color: string;
+  grosor: number;
+  trazo: TrazoLinea;
+  visible: boolean;
 }
 
 export type Iman = "off" | "weak" | "strong";

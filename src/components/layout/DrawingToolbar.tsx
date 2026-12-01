@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { ArbolObjetos } from "@/components/layout/ArbolObjetos";
 import {
+  IconoCandado,
+  IconoCapas,
   IconoHerramienta,
   IconoIman,
   IconoLapiz,
@@ -32,7 +35,11 @@ export function DrawingToolbar() {
     ocultarDibujos,
     setOcultarDibujos,
     borrarDibujos,
+    bloquearDibujos,
+    estado,
   } = useChartSession();
+  const [arbol, setArbol] = useState(false);
+  const todosBloqueados = estado.dibujos.length > 0 && estado.dibujos.every((dibujo) => dibujo.bloqueado);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [recordada, setRecordada] = useState<Record<string, HerramientaId>>({});
 
@@ -86,6 +93,7 @@ export function DrawingToolbar() {
                 data-popup
                 className="absolute top-0 left-full z-40 w-64 rounded-md border border-tv-border bg-tv-panel py-1 shadow-2xl shadow-black/50"
               >
+                <li className="px-3 pt-1 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{grupo.nombre}</li>
                 {grupo.herramientas.map((item) => (
                   <FilaFlyout
                     key={item.id}
@@ -114,6 +122,14 @@ export function DrawingToolbar() {
           <IconoLapiz />
         </BotonSimple>
         <BotonSimple
+          nombre={todosBloqueados ? "Desbloquear todos los dibujos" : "Bloquear todos los dibujos"}
+          activo={todosBloqueados}
+          acento={todosBloqueados}
+          onClick={() => bloquearDibujos(!todosBloqueados)}
+        >
+          <IconoCandado abierto={!todosBloqueados} />
+        </BotonSimple>
+        <BotonSimple
           nombre={ocultarDibujos ? "Mostrar dibujos" : "Ocultar dibujos"}
           activo={ocultarDibujos}
           onClick={() => setOcultarDibujos(!ocultarDibujos)}
@@ -123,6 +139,13 @@ export function DrawingToolbar() {
         <BotonSimple nombre="Eliminar dibujos" activo={false} onClick={borrarDibujos}>
           <IconoPapelera />
         </BotonSimple>
+        <Separador />
+        <div className="relative" onMouseDown={(evento) => evento.stopPropagation()}>
+          <BotonSimple nombre="Árbol de objetos" activo={arbol} onClick={() => setArbol((actual) => !actual)}>
+            <IconoCapas />
+          </BotonSimple>
+          {arbol ? <ArbolObjetos onCerrar={() => setArbol(false)} /> : null}
+        </div>
       </div>
     </aside>
   );

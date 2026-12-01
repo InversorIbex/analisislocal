@@ -8,15 +8,21 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { PERIODO_DEFECTO } from "@/data/indicators";
 import { ATAJOS_HERRAMIENTA } from "@/data/tools";
-import { claveDibujos, cargarDibujos, guardarDibujos } from "@/lib/drawings/storage";
+import {
+  cargarDibujos,
+  cargarIndicadores,
+  claveDibujos,
+  guardarDibujos,
+  guardarIndicadores,
+} from "@/lib/drawings/storage";
 import {
   ESTADO_INICIAL,
   type EscalaId,
   type EstadoGrafico,
   type HerramientaId,
   type Iman,
+  type IndicadorActivo,
 } from "@/types/chart";
 import type { Dibujo } from "@/types/drawing";
 
@@ -24,6 +30,9 @@ interface BusquedaSimbolo {
   abierta: boolean;
   texto: string;
 }
+
+/** Formulario de parámetros de un indicador: nuevo (aún sin añadir) o uno ya en el gráfico. */
+export type AjustesIndicador = { modo: "nuevo"; indicador: IndicadorActivo } | { modo: "editar"; uid: string };
 
 interface ChartSessionValue {
   estado: EstadoGrafico;
@@ -50,8 +59,13 @@ interface ChartSessionValue {
   actualizarDibujo: (id: string, parcial: Partial<Dibujo>) => void;
   eliminarDibujo: (id: string) => void;
   borrarDibujos: () => void;
-  alternarIndicador: (tipo: string) => void;
+  bloquearDibujos: (bloquear: boolean) => void;
+  anadirIndicador: (indicador: IndicadorActivo) => void;
+  actualizarIndicador: (uid: string, parcial: Partial<IndicadorActivo>) => void;
   quitarIndicador: (uid: string) => void;
+  ajustes: AjustesIndicador | null;
+  abrirAjustes: (ajustes: AjustesIndicador) => void;
+  cerrarAjustes: () => void;
 }
 
 const ChartSessionContext = createContext<ChartSessionValue | null>(null);
@@ -75,7 +89,9 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<EstadoGrafico>(() => ({
     ...ESTADO_INICIAL,
     dibujos: cargarDibujos(claveDibujos(ESTADO_INICIAL.ticker, ESTADO_INICIAL.temporalidad)),
+    indicadores: cargarIndicadores(ESTADO_INICIAL.ticker),
   }));
+  const [ajustes, setAjustes] = useState<AjustesIndicador | null>(null);
   const [puedeDeshacer, setPuedeDeshacer] = useState(false);
   const [puedeRehacer, setPuedeRehacer] = useState(false);
   const [herramienta, setHerramienta] = useState<HerramientaId>("crosshair");
@@ -108,10 +124,12 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       const temporalidad = parcial.temporalidad ?? actual.temporalidad;
       if (ticker !== actual.ticker || temporalidad !== actual.temporalidad) {
         guardarDibujos(claveDibujos(actual.ticker, actual.temporalidad), actual.dibujos);
+        guardarIndicadores(actual.ticker, actual.indicadores);
         commit({
           ...actual,
           ...parcial,
           dibujos: cargarDibujos(claveDibujos(ticker, temporalidad)),
+          indicadores: ticker !== actual.ticker ? cargarIndicadores(ticker) : actual.indicadores,
         });
         return;
       }
@@ -207,20 +225,35 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const alternarIndicador = useCallback(
-    (tipo: string) => {
+  const anadirIndicador = useCallback(
+    (indicador: IndicadorActivo) => {
       const actual = presenteRef.current;
-      const existe = actual.indicadores.some((item) => item.tipo === tipo);
-      const indicadores = existe
-        ? actual.indicadores.filter((item) => item.tipo !== tipo)
-        : [
-            ...actual.indicadores,
-            { uid: crypto.randomUUID(), tipo, periodo: PERIODO_DEFECTO[tipo] ?? 14 },
-          ];
-      commit({ ...actual, indicadores });
+      commit({ ...actual, indicadores: [...actual.indicadores, indicador] });
     },
     [commit],
   );
+
+  const actualizarIndicador = useCallback(
+    (uid: string, parcial: Partial<IndicadorActivo>) => {
+      const actual = presenteRef.current;
+      commit({
+        ...actual,
+        indicadores: actual.indicadores.map((item) => (item.uid === uid ? { ...item, ...parcial } : item)),
+      });
+    },
+    [commit],
+  );
+
+  const bloquearDibujos = useCallback(
+    (bloquear: boolean) => {
+      const actual = presenteRef.current;
+      commit({ ...actual, dibujos: actual.dibujos.map((dibujo) => ({ ...dibujo, bloqueado: bloquear })) });
+    },
+    [commit],
+  );
+
+  const abrirAjustes = useCallback((siguiente: AjustesIndicador) => setAjustes(siguiente), []);
+  const cerrarAjustes = useCallback(() => setAjustes(null), []);
 
   const quitarIndicador = useCallback(
     (uid: string) => {
@@ -244,6 +277,7 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     guardarDibujos(claveDibujos(estado.ticker, estado.temporalidad), estado.dibujos);
+    guardarIndicadores(estado.ticker, estado.indicadores);
   }, [estado]);
 
   const abrirBusqueda = useCallback((texto = "") => {
@@ -326,8 +360,13 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       actualizarDibujo,
       eliminarDibujo,
       borrarDibujos,
-      alternarIndicador,
+      bloquearDibujos,
+      anadirIndicador,
+      actualizarIndicador,
       quitarIndicador,
+      ajustes,
+      abrirAjustes,
+      cerrarAjustes,
     }),
     [
       estado,
@@ -351,8 +390,13 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       actualizarDibujo,
       eliminarDibujo,
       borrarDibujos,
-      alternarIndicador,
+      bloquearDibujos,
+      anadirIndicador,
+      actualizarIndicador,
       quitarIndicador,
+      ajustes,
+      abrirAjustes,
+      cerrarAjustes,
     ],
   );
 

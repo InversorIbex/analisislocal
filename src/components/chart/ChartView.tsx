@@ -14,8 +14,9 @@ import {
 } from "lightweight-charts";
 import { ControlEscala } from "@/components/chart/ControlEscala";
 import { useDibujos } from "@/components/chart/useDibujos";
-import { EditorAnotacion, MenuDibujo } from "@/components/drawings/MenuDibujo";
-import { nombreIndicador } from "@/data/indicators";
+import { BarraDibujo, EditorAnotacion, MenuDibujo } from "@/components/drawings/MenuDibujo";
+import { nombreCortoIndicador, nombreIndicador, resumenIndicador } from "@/data/indicators";
+import { IconoEngranaje, IconoOjo } from "@/components/icons/Icons";
 import { obtenerSimbolo } from "@/data/symbols";
 import { formatoCambio, formatoFecha, formatoPrecio, formatoVolumen } from "@/lib/chart/format";
 import { colorIndicador, estirarPaneles, montarIndicadores } from "@/lib/chart/pintarIndicadores";
@@ -23,6 +24,11 @@ import { esIntradia } from "@/lib/chart/sampleData";
 import { crearSeriePrincipal, datosDeSerie } from "@/lib/chart/series";
 import { opcionesGrafico, opcionesVolumen } from "@/lib/chart/theme";
 import { cargarVelas } from "@/lib/market/yahoo";
+import {
+  periodoActualizacion,
+  publicarActualizacion,
+  useActualizacion,
+} from "@/state/actualizacion";
 import { useCarga, publicarCarga } from "@/state/carga";
 import { useChartSession } from "@/state/chartSession";
 import { publicarLectura, useLectura, type LecturaVista } from "@/state/lectura";
@@ -57,6 +63,11 @@ export function ChartView() {
   const publicarRef = useRef<(indice: number | null) => void>(() => undefined);
   const puenteRef = useRef<() => void>(() => undefined);
   const [mercado, setMercado] = useState<MercadoCargado | null>(null);
+  const mercadoRef = useRef<MercadoCargado | null>(null);
+  mercadoRef.current = mercado;
+  /** Símbolo + temporalidad + tipo ya pintados: si no cambian, una actualización solo refresca velas. */
+  const firmaPintadaRef = useRef("");
+  const actualizacion = useActualizacion();
   const tema = useTema();
   const fondo = useFondo();
   const colores = coloresGrafico(tema, fondo);
@@ -187,6 +198,7 @@ export function ChartView() {
         if (id !== peticionRef.current) return;
         setMercado({ clave, velas, extras });
         publicarCarga({ fase: "listo", texto: "Yahoo Finance" });
+        publicarActualizacion({ ultima: Date.now(), error: null });
       } catch (error) {
         if (controlador.signal.aborted || id !== peticionRef.current) return;
         const texto = error instanceof Error ? error.message : "No se han podido cargar los datos.";
@@ -195,6 +207,74 @@ export function ChartView() {
     })();
     return () => controlador.abort();
   }, [estado.ticker, estado.temporalidad, estado.comparaciones]);
+
+  // Actualización automática: vuelve a pedir los datos sin caché cada cierto tiempo.
+  const refrescarRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let controlador: AbortController | null = null;
+    const periodo = periodoActualizacion(estado.temporalidad);
+    const refrescar = async () => {
+      const clave = claveMercado(estado.ticker, estado.temporalidad, estado.comparaciones);
+      // Mientras carga un símbolo nuevo no tiene sentido refrescar el anterior.
+      if (mercadoRef.current?.clave !== clave || controlador) return;
+      const id = peticionRef.current;
+      controlador = new AbortController();
+      const senal = controlador.signal;
+      publicarActualizacion({ actualizando: true });
+      try {
+        const velas = await cargarVelas(estado.ticker, estado.temporalidad, senal, true);
+        const extras = await Promise.all(
+          estado.comparaciones.map((ticker) =>
+            cargarVelas(ticker, estado.temporalidad, senal, true).catch(() => [] as Vela[]),
+          ),
+        );
+        if (id !== peticionRef.current || senal.aborted) return;
+        setMercado({ clave, velas, extras, refresco: true });
+        publicarActualizacion({ ultima: Date.now(), error: null });
+      } catch (error) {
+        if (senal.aborted) return;
+        publicarActualizacion({
+          error: error instanceof Error ? error.message : "No se han podido actualizar los precios.",
+        });
+      } finally {
+        controlador = null;
+        publicarActualizacion({ actualizando: false });
+      }
+    };
+    refrescarRef.current = () => void refrescar();
+
+    if (!actualizacion.activa) {
+      publicarActualizacion({ proxima: null });
+      return () => controlador?.abort();
+    }
+    let ultimoIntento = Date.now();
+    const programar = () => publicarActualizacion({ proxima: ultimoIntento + periodo });
+    programar();
+    const temporizador = window.setInterval(() => {
+      // Con la ventana minimizada u oculta no se gasta ninguna petición.
+      if (document.hidden) return;
+      ultimoIntento = Date.now();
+      programar();
+      void refrescar();
+    }, periodo);
+    const alVolver = () => {
+      if (document.hidden || Date.now() - ultimoIntento < periodo) return;
+      ultimoIntento = Date.now();
+      programar();
+      void refrescar();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.clearInterval(temporizador);
+      document.removeEventListener("visibilitychange", alVolver);
+      controlador?.abort();
+    };
+  }, [actualizacion.activa, estado.ticker, estado.temporalidad, estado.comparaciones]);
+
+  // Botón «Actualizar ahora» de la barra inferior.
+  useEffect(() => {
+    if (actualizacion.solicitud > 0) refrescarRef.current();
+  }, [actualizacion.solicitud]);
 
   useEffect(() => {
     const grafico = graficoRef.current;
@@ -221,6 +301,12 @@ export function ChartView() {
 
     const velas = listo.velas;
     const extras = listo.extras;
+    const firma = `${clave}|${estado.tipo}`;
+    if (listo.refresco && firmaPintadaRef.current === firma && serieRef.current) {
+      actualizarVelas(grafico, volumen, velas, extras);
+      return;
+    }
+    firmaPintadaRef.current = firma;
     velasRef.current = velas;
     extrasRef.current = extras;
     indiceRef.current = new Map(velas.map((vela, indice) => [vela.time, indice]));
@@ -234,13 +320,7 @@ export function ChartView() {
     for (const serie of comparacionesRef.current) grafico.removeSeries(serie);
     comparacionesRef.current = [];
 
-    volumen.setData(
-      velas.map((vela) => ({
-        time: vela.time,
-        value: vela.volume,
-        color: vela.close >= vela.open ? "rgba(8, 153, 129, 0.55)" : "rgba(242, 54, 69, 0.55)",
-      })),
-    );
+    volumen.setData(velas.map(barraVolumen));
     volumen.moveToPane(1);
     volumen.priceScale().applyOptions({ scaleMargins: { top: 0.15, bottom: 0 } });
 
@@ -291,6 +371,44 @@ export function ChartView() {
     estirarPaneles(grafico);
   }, [mercado, estado.indicadores, estado.ticker, estado.temporalidad, estado.comparaciones]);
 
+  /** Refresca los datos sin recrear las series y conservando lo que el usuario está mirando. */
+  function actualizarVelas(grafico: IChartApi, volumen: ISeriesApi<"Histogram">, velas: Vela[], extras: Vela[][]) {
+    const serie = serieRef.current;
+    if (!serie) return;
+    const previas = velasRef.current;
+    const escala = grafico.timeScale();
+    const rango = escala.getVisibleLogicalRange();
+
+    serie.setData(datosDeSerie(estado.tipo, velas) as never);
+    volumen.setData(velas.map(barraVolumen));
+    extras.forEach((datos, indice) => {
+      comparacionesRef.current[indice]?.setData(datos.map((vela) => ({ time: vela.time, value: vela.close })));
+    });
+    velasRef.current = velas;
+    extrasRef.current = extras;
+    indiceRef.current = new Map(velas.map((vela, indice) => [vela.time, indice]));
+
+    if (rango && previas.length > 0) {
+      // Si el usuario estaba viendo la última vela, el gráfico avanza con las nuevas;
+      // si estaba mirando el pasado, se queda exactamente en las mismas fechas.
+      const siguiendo = rango.to >= previas.length - 1.5;
+      const ultimaPrevia = previas[previas.length - 1];
+      const nuevaPosicion = ultimaPrevia ? indiceRef.current.get(ultimaPrevia.time) : undefined;
+      const desplazamiento = siguiendo
+        ? velas.length - previas.length
+        : nuevaPosicion !== undefined
+          ? nuevaPosicion - (previas.length - 1)
+          : 0;
+      if (desplazamiento !== 0) {
+        escala.setVisibleLogicalRange({ from: rango.from + desplazamiento, to: rango.to + desplazamiento });
+      } else {
+        escala.setVisibleLogicalRange(rango);
+      }
+    }
+    publicarRef.current(null);
+    puenteRef.current();
+  }
+
   const interaccion = useDibujos({ contenedorRef, serieRef, indiceRef, velasRef, puenteRef });
   const simbolo = obtenerSimbolo(estado.ticker);
 
@@ -302,7 +420,9 @@ export function ChartView() {
         mercado={simbolo?.mercado ?? ""}
         temporalidad={etiquetaTemporalidad(estado.temporalidad)}
       />
-      <div ref={contenedorRef} className={`h-full w-full ${claseCursor(herramienta)}`} style={{ background: colores.fondo }} />
+      <div
+        ref={contenedorRef}
+        className={`h-full w-full ${interaccion.colocando ? "cursor-mover" : claseCursor(herramienta)}`} style={{ background: colores.fondo }} />
       <ControlEscala />
       {interaccion.editor ? (
         <EditorAnotacion
@@ -326,10 +446,16 @@ export function ChartView() {
         <MenuDibujo
           menu={interaccion.menu}
           onCerrar={interaccion.cerrarMenu}
-          onCopiar={interaccion.copiar}
-          onPegar={interaccion.pegar}
-          puedePegar={interaccion.puedePegar}
+          onCopiar={interaccion.duplicar}
         />
+      ) : null}
+      {interaccion.barra ? (
+        <BarraDibujo barra={interaccion.barra} onCopiar={interaccion.duplicar} onCerrar={interaccion.cerrarBarra} />
+      ) : null}
+      {interaccion.colocando ? (
+        <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 rounded-md border border-tv-accent/60 bg-tv-panel/95 px-3 py-1.5 text-[12px] shadow-lg">
+          Mueve el ratón para colocar la copia y <b>haz clic</b> para soltarla · <span className="text-tv-muted">Esc cancela</span>
+        </div>
       ) : null}
     </div>
   );
@@ -347,7 +473,7 @@ function Leyenda({
   temporalidad: string;
 }) {
   const lectura = useLectura();
-  const { estado, quitarIndicador } = useChartSession();
+  const { estado, quitarIndicador, actualizarIndicador, abrirAjustes } = useChartSession();
   const alcista = lectura.cambio >= 0;
 
   return (
@@ -382,19 +508,39 @@ function Leyenda({
         </div>
       )}
       {estado.indicadores.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-1.5">
+        <div className="mt-1 flex flex-col items-start gap-0.5">
           {estado.indicadores.map((indicador) => (
-            <button
+            <div
               key={indicador.uid}
-              type="button"
-              className="pointer-events-auto inline-flex items-center gap-1 rounded bg-tv-hover px-1.5 py-0.5 text-[12px] text-tv-text"
-              onClick={() => quitarIndicador(indicador.uid)}
+              className={`group pointer-events-auto inline-flex items-center gap-1 rounded border border-transparent px-1 text-[12px] hover:border-tv-border hover:bg-tv-panel ${
+                indicador.oculto ? "opacity-50" : ""
+              }`}
             >
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: colorIndicador(indicador.tipo) }} />
-              {nombreIndicador(indicador.tipo)}
-              {muestraPeriodo(indicador.tipo) ? ` ${indicador.periodo}` : ""}
-              <span aria-hidden="true">×</span>
-            </button>
+              <button
+                type="button"
+                title="Pulsa para cambiar sus valores"
+                className="inline-flex items-center gap-1.5 py-0.5 text-tv-text"
+                onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}
+              >
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: colorIndicador(indicador) }} />
+                <span title={nombreIndicador(indicador.tipo)}>{nombreCortoIndicador(indicador.tipo)}</span>
+                <span className="text-tv-muted tabular-nums">{resumenIndicador(indicador)}</span>
+              </button>
+              <span className="hidden items-center gap-0.5 group-hover:inline-flex">
+                <BotonLeyenda
+                  nombre={indicador.oculto ? "Mostrar" : "Ocultar"}
+                  onClick={() => actualizarIndicador(indicador.uid, { oculto: !indicador.oculto })}
+                >
+                  <IconoOjo size={14} cerrado={indicador.oculto} />
+                </BotonLeyenda>
+                <BotonLeyenda nombre="Configuración" onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}>
+                  <IconoEngranaje size={14} />
+                </BotonLeyenda>
+                <BotonLeyenda nombre="Eliminar" onClick={() => quitarIndicador(indicador.uid)}>
+                  <span aria-hidden="true" className="text-[14px] leading-none">×</span>
+                </BotonLeyenda>
+              </span>
+            </div>
           ))}
         </div>
       )}
@@ -402,14 +548,34 @@ function Leyenda({
   );
 }
 
-function muestraPeriodo(tipo: string): boolean {
-  return tipo === "sma" || tipo === "ema" || tipo === "vwma" || tipo === "bb" || tipo === "rsi" || tipo === "stoch" || tipo === "cci" || tipo === "atr" || tipo === "supertrend";
+function BotonLeyenda({ nombre, onClick, children }: { nombre: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={nombre}
+      title={nombre}
+      onClick={onClick}
+      className="flex h-5 w-5 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text"
+    >
+      {children}
+    </button>
+  );
 }
 
 interface MercadoCargado {
   clave: string;
   velas: Vela[];
   extras: Vela[][];
+  /** true si viene de la actualización automática (no hay que reencuadrar el gráfico). */
+  refresco?: boolean;
+}
+
+function barraVolumen(vela: Vela) {
+  return {
+    time: vela.time,
+    value: vela.volume,
+    color: vela.close >= vela.open ? "rgba(8, 153, 129, 0.55)" : "rgba(242, 54, 69, 0.55)",
+  };
 }
 
 function claveMercado(ticker: string, temporalidad: string, comparaciones: readonly string[]): string {

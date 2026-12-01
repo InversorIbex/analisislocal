@@ -253,6 +253,57 @@ export function IconoHerramienta({ id, size = 18 }: { id: HerramientaId; size?: 
           <path d="M7 12h10" />
         </Trazo>
       );
+    case "date-price-range":
+      return (
+        <Trazo size={size}>
+          <rect x="5" y="6" width="14" height="12" rx="1" />
+          <path d="M12 8v8" />
+          <path d="M7 12h10" />
+        </Trazo>
+      );
+    case "gann-fan":
+      return (
+        <Trazo size={size}>
+          <path d="M4 20 20 4" />
+          <path d="M4 20 20 12" />
+          <path d="M4 20 12 4" />
+          <path d="M4 20h16" />
+        </Trazo>
+      );
+    case "flag":
+      return (
+        <Trazo size={size}>
+          <path d="M6 21V4" />
+          <path d="M6 4h11l-2.5 4L17 12H6" />
+        </Trazo>
+      );
+    case "abcd":
+      return (
+        <Trazo size={size}>
+          <path d="M3 18 9 6l5 8 7-10" />
+          <path d="M3 18 14 14" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "xabcd":
+      return (
+        <Trazo size={size}>
+          <path d="M3 17 7 5l4 9 5-7 5 12" />
+          <path d="M3 17 11 14 21 19" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "elliott":
+      return (
+        <Trazo size={size}>
+          <path d="M3 19 7 11l3 4 5-11 2 5 4-5" />
+        </Trazo>
+      );
+    case "head-shoulders":
+      return (
+        <Trazo size={size}>
+          <path d="M2 18 6 10l3 5 3-11 3 11 3-5 4 8" />
+          <path d="M5 15h14" strokeDasharray="2 2" />
+        </Trazo>
+      );
     default: {
       const nunca: never = id;
       return nunca;
@@ -464,6 +515,43 @@ export function IconoPapelera({ size = 18 }: { size?: number }) {
       <path d="M5 8h14" />
       <path d="M9 8V5.5h6V8" />
       <path d="m7 8 .8 11h8.4L17 8" />
+    </Trazo>
+  );
+}
+
+export function IconoCandado({ size = 18, abierto = false }: { size?: number; abierto?: boolean }) {
+  return (
+    <Trazo size={size}>
+      <rect x="5.5" y="10.5" width="13" height="9.5" rx="1.5" />
+      <path d={abierto ? "M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2" : "M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"} />
+    </Trazo>
+  );
+}
+
+export function IconoCapas({ size = 18 }: { size?: number }) {
+  return (
+    <Trazo size={size}>
+      <path d="M12 4 3.5 8.5 12 13l8.5-4.5Z" />
+      <path d="m3.5 12.5 8.5 4.5 8.5-4.5" />
+      <path d="m3.5 16 8.5 4.5 8.5-4.5" />
+    </Trazo>
+  );
+}
+
+export function IconoCopiar({ size = 18 }: { size?: number }) {
+  return (
+    <Trazo size={size}>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="1.5" />
+      <path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
+    </Trazo>
+  );
+}
+
+export function IconoMover({ size = 18 }: { size?: number }) {
+  return (
+    <Trazo size={size}>
+      <path d="M12 3v18M3 12h18" />
+      <path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
     </Trazo>
   );
 }

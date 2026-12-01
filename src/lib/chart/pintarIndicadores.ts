@@ -22,28 +22,11 @@ import {
   vwap,
   vwma,
 } from "@/lib/chart/calcular";
-import type { IndicadorActivo } from "@/types/chart";
+import { estiloLinea, valorParametro } from "@/data/indicators";
+import type { EstiloLineaIndicador, FuentePrecio, IndicadorActivo, TrazoLinea } from "@/types/chart";
 import type { Vela } from "@/types/market";
 
-const COLOR: Record<string, string> = {
-  sma: "#2962ff",
-  ema: "#f2a900",
-  vwap: "#ab47bc",
-  vwma: "#42a5f5",
-  bb: "#7e57c2",
-  rsi: "#7e57c2",
-  macd: "#2962ff",
-  stoch: "#2962ff",
-  cci: "#f2a900",
-  obv: "#26a69a",
-  atr: "#f23645",
-  supertrend: "#089981",
-  ichimoku: "#2962ff",
-};
-
-export function colorIndicador(tipo: string): string {
-  return COLOR[tipo] ?? "#2962ff";
-}
+export { colorIndicador } from "@/data/indicators";
 
 export function montarIndicadores(
   grafico: IChartApi,
@@ -51,37 +34,65 @@ export function montarIndicadores(
   lista: readonly IndicadorActivo[],
 ): ISeriesApi<SeriesType>[] {
   const series: ISeriesApi<SeriesType>[] = [];
-  const cierres = velas.map((vela) => vela.close);
   let panel = 2;
   for (const indicador of lista) {
-    if (indicador.tipo === "volume") continue;
+    if (indicador.tipo === "volume" || indicador.oculto) continue;
     const oscilador = esOscilador(indicador.tipo);
     const pane = oscilador ? panel++ : 0;
-    series.push(...seriesDe(grafico, velas, cierres, indicador, pane));
+    series.push(...seriesDe(grafico, velas, indicador, pane));
   }
   return series;
 }
 
-function esOscilador(tipo: string): boolean {
+export function esOscilador(tipo: string): boolean {
   return tipo === "rsi" || tipo === "macd" || tipo === "stoch" || tipo === "cci" || tipo === "obv" || tipo === "atr";
+}
+
+function precios(velas: Vela[], fuente: FuentePrecio | undefined): number[] {
+  switch (fuente) {
+    case "open":
+      return velas.map((vela) => vela.open);
+    case "high":
+      return velas.map((vela) => vela.high);
+    case "low":
+      return velas.map((vela) => vela.low);
+    case "hl2":
+      return velas.map((vela) => (vela.high + vela.low) / 2);
+    case "hlc3":
+      return velas.map((vela) => (vela.high + vela.low + vela.close) / 3);
+    case "ohlc4":
+      return velas.map((vela) => (vela.open + vela.high + vela.low + vela.close) / 4);
+    default:
+      return velas.map((vela) => vela.close);
+  }
+}
+
+const ESTILO_LW: Record<TrazoLinea, LineStyle> = {
+  solid: LineStyle.Solid,
+  dashed: LineStyle.Dashed,
+  dotted: LineStyle.Dotted,
+};
+
+function ancho(grosor: number): 1 | 2 | 3 | 4 {
+  return Math.min(4, Math.max(1, Math.round(grosor))) as 1 | 2 | 3 | 4;
 }
 
 function linea(
   grafico: IChartApi,
   velas: Vela[],
   valores: readonly (number | null)[],
-  color: string,
+  estilo: EstiloLineaIndicador,
   pane: number,
-  estilo: "solid" | "dashed" = "solid",
 ): ISeriesApi<SeriesType> | null {
+  if (!estilo.visible) return null;
   const datos = aPuntos(velas, valores);
   if (datos.length === 0) return null;
   const serie = grafico.addSeries(
     LineSeries,
     {
-      color,
-      lineWidth: 2,
-      lineStyle: estilo === "dashed" ? LineStyle.Dashed : LineStyle.Solid,
+      color: estilo.color,
+      lineWidth: ancho(estilo.grosor),
+      lineStyle: ESTILO_LW[estilo.trazo] ?? LineStyle.Solid,
       priceLineVisible: false,
       lastValueVisible: pane === 0,
       crosshairMarkerVisible: false,
@@ -92,76 +103,104 @@ function linea(
   return serie;
 }
 
+function niveles(serie: ISeriesApi<SeriesType>, precios: number[], estilo: EstiloLineaIndicador) {
+  if (!estilo.visible) return;
+  for (const precio of precios) {
+    serie.createPriceLine({
+      price: precio,
+      color: estilo.color,
+      lineWidth: ancho(estilo.grosor),
+      lineStyle: ESTILO_LW[estilo.trazo] ?? LineStyle.Dashed,
+      axisLabelVisible: false,
+    });
+  }
+}
+
+/** Convierte "#rrggbb" en rgba con la opacidad dada (para las barras del histograma). */
+function translucido(color: string, alfa: number): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
+  if (!hex) return color;
+  const n = Number.parseInt(hex, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alfa})`;
+}
+
 function seriesDe(
   grafico: IChartApi,
   velas: Vela[],
-  cierres: number[],
   indicador: IndicadorActivo,
   pane: number,
 ): ISeriesApi<SeriesType>[] {
-  const periodo = Math.max(2, indicador.periodo);
-  const color = colorIndicador(indicador.tipo);
+  const p = (id: string) => valorParametro(indicador, id);
+  const entero = (id: string) => Math.max(1, Math.round(p(id)));
+  const e = (id: string) => estiloLinea(indicador, id);
+  const origen = precios(velas, indicador.fuente);
   const creadas: ISeriesApi<SeriesType>[] = [];
   const anadir = (serie: ISeriesApi<SeriesType> | null) => {
     if (serie) creadas.push(serie);
   };
+  const trazar = (valores: readonly (number | null)[], id: string) => linea(grafico, velas, valores, e(id), pane);
+  /** Oscilador con escala fija y líneas de nivel (RSI, estocástico, CCI). */
+  const conNiveles = (serie: ISeriesApi<SeriesType> | null, valores: number[], rango?: [number, number]) => {
+    if (!serie) return;
+    if (rango) {
+      serie.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: rango[0], maxValue: rango[1] } }) });
+    }
+    niveles(serie, valores, e("niveles"));
+    creadas.push(serie);
+  };
 
-  if (indicador.tipo === "sma") anadir(linea(grafico, velas, sma(cierres, periodo), color, pane));
-  if (indicador.tipo === "ema") anadir(linea(grafico, velas, ema(cierres, periodo), color, pane));
-  if (indicador.tipo === "vwap") anadir(linea(grafico, velas, vwap(velas), color, pane));
-  if (indicador.tipo === "vwma") anadir(linea(grafico, velas, vwma(velas, periodo), color, pane));
+  if (indicador.tipo === "sma") anadir(trazar(sma(origen, entero("periodo")), "linea"));
+  if (indicador.tipo === "ema") anadir(trazar(ema(origen, entero("periodo")), "linea"));
+  if (indicador.tipo === "vwap") anadir(trazar(vwap(velas), "linea"));
+  if (indicador.tipo === "vwma") anadir(trazar(vwma(velas, entero("periodo")), "linea"));
   if (indicador.tipo === "bb") {
-    const bandas = bandasBollinger(cierres, periodo);
-    anadir(linea(grafico, velas, bandas.superior, color, pane, "dashed"));
-    anadir(linea(grafico, velas, bandas.media, color, pane));
-    anadir(linea(grafico, velas, bandas.inferior, color, pane, "dashed"));
+    const bandas = bandasBollinger(origen, entero("periodo"), p("desviaciones"));
+    anadir(trazar(bandas.superior, "superior"));
+    anadir(trazar(bandas.media, "base"));
+    anadir(trazar(bandas.inferior, "inferior"));
   }
   if (indicador.tipo === "supertrend") {
-    const tendencia = supertrend(velas, periodo, 3);
-    anadir(linea(grafico, velas, tendencia.map((punto) => (punto.alcista ? punto.valor : null)), "#089981", pane));
-    anadir(linea(grafico, velas, tendencia.map((punto) => (punto.alcista ? null : punto.valor)), "#f23645", pane));
+    const tendencia = supertrend(velas, entero("periodo"), p("multiplicador"));
+    anadir(trazar(tendencia.map((punto) => (punto.alcista ? punto.valor : null)), "alcista"));
+    anadir(trazar(tendencia.map((punto) => (punto.alcista ? null : punto.valor)), "bajista"));
   }
   if (indicador.tipo === "ichimoku") {
-    const nube = ichimoku(velas);
-    anadir(linea(grafico, velas, nube.tenkan, "#2962ff", pane));
-    anadir(linea(grafico, velas, nube.kijun, "#b71c1c", pane));
-    anadir(linea(grafico, velas, nube.spanA, "#089981", pane));
-    anadir(linea(grafico, velas, nube.spanB, "#f23645", pane));
-    anadir(linea(grafico, velas, nube.chikou, "#ab47bc", pane));
+    const nube = ichimoku(velas, entero("tenkan"), entero("kijun"), entero("senkou"), Math.round(p("desplazamiento")));
+    anadir(trazar(nube.tenkan, "tenkan"));
+    anadir(trazar(nube.kijun, "kijun"));
+    anadir(trazar(nube.spanA, "spanA"));
+    anadir(trazar(nube.spanB, "spanB"));
+    anadir(trazar(nube.chikou, "chikou"));
   }
   if (indicador.tipo === "rsi") {
-    const serie = linea(grafico, velas, rsi(cierres, periodo), color, pane);
-    if (serie) {
-      serie.applyOptions({
-        autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
-      });
-      serie.createPriceLine({ price: 70, color: "#787b86", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
-      serie.createPriceLine({ price: 30, color: "#787b86", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false });
-      creadas.push(serie);
-    }
+    conNiveles(trazar(rsi(origen, entero("periodo")), "linea"), [p("sobrecompra"), p("sobreventa")], [0, 100]);
   }
   if (indicador.tipo === "macd") {
-    const estudio = macd(cierres);
-    const histograma = aPuntos(velas, estudio.histograma).map((punto) => ({
-      ...punto,
-      color: punto.value >= 0 ? "rgba(8, 153, 129, 0.7)" : "rgba(242, 54, 69, 0.7)",
-    }));
+    const estudio = macd(origen, entero("rapida"), entero("lenta"), entero("senal"));
+    const sube = e("histSube");
+    const baja = e("histBaja");
+    const histograma = aPuntos(velas, estudio.histograma)
+      .filter((punto) => (punto.value >= 0 ? sube.visible : baja.visible))
+      .map((punto) => ({
+        ...punto,
+        color: translucido(punto.value >= 0 ? sube.color : baja.color, 0.7),
+      }));
     if (histograma.length > 0) {
       const barras = grafico.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
       barras.setData(histograma);
       creadas.push(barras);
     }
-    anadir(linea(grafico, velas, estudio.linea, "#2962ff", pane));
-    anadir(linea(grafico, velas, estudio.senal, "#f2a900", pane));
+    anadir(trazar(estudio.linea, "macd"));
+    anadir(trazar(estudio.senal, "senal"));
   }
   if (indicador.tipo === "stoch") {
-    const estudio = estocastico(velas, periodo, 3);
-    anadir(linea(grafico, velas, estudio.k, "#2962ff", pane));
-    anadir(linea(grafico, velas, estudio.d, "#f2a900", pane));
+    const estudio = estocastico(velas, entero("periodo"), entero("suavizado"));
+    conNiveles(trazar(estudio.k, "k"), [p("sobrecompra"), p("sobreventa")], [0, 100]);
+    anadir(trazar(estudio.d, "d"));
   }
-  if (indicador.tipo === "cci") anadir(linea(grafico, velas, cci(velas, periodo), color, pane));
-  if (indicador.tipo === "obv") anadir(linea(grafico, velas, obv(velas), color, pane));
-  if (indicador.tipo === "atr") anadir(linea(grafico, velas, atr(velas, periodo), color, pane));
+  if (indicador.tipo === "cci") conNiveles(trazar(cci(velas, entero("periodo")), "linea"), [100, -100]);
+  if (indicador.tipo === "obv") anadir(trazar(obv(velas), "linea"));
+  if (indicador.tipo === "atr") anadir(trazar(atr(velas, entero("periodo")), "linea"));
   return creadas;
 }
 

@@ -1,3 +1,5 @@
+import type { EstiloLineaIndicador, FuentePrecio, IndicadorActivo, TrazoLinea } from "@/types/chart";
+
 export type CategoriaIndicador = "tendencia" | "osciladores" | "volumen" | "volatilidad";
 
 export interface IndicadorInfo {
@@ -32,24 +34,202 @@ export const INDICADORES: IndicadorInfo[] = [
   { id: "atr", nombre: "ATR", categoria: "volatilidad", descripcion: "Rango verdadero medio de las últimas velas." },
 ];
 
-export const PERIODO_DEFECTO: Record<string, number> = {
-  sma: 20,
-  ema: 21,
-  vwma: 20,
-  bb: 20,
-  rsi: 14,
-  macd: 12,
-  stoch: 14,
-  cci: 20,
-  atr: 14,
-  supertrend: 10,
-  ichimoku: 9,
-  vwap: 1,
-  obv: 1,
+export interface ParametroIndicador {
+  id: string;
+  etiqueta: string;
+  defecto: number;
+  min: number;
+  max: number;
+  paso?: number;
+}
+
+const periodo = (defecto: number, etiqueta = "Longitud"): ParametroIndicador => ({
+  id: "periodo",
+  etiqueta,
+  defecto,
+  min: 1,
+  max: 500,
+});
+
+/** Parámetros editables de cada indicador, en el orden en que salen en el formulario. */
+export const PARAMETROS: Record<string, ParametroIndicador[]> = {
+  sma: [periodo(20)],
+  ema: [periodo(21)],
+  vwma: [periodo(20)],
+  bb: [periodo(20), { id: "desviaciones", etiqueta: "Desviación típica", defecto: 2, min: 0.1, max: 10, paso: 0.1 }],
+  rsi: [
+    periodo(14),
+    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: 70, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: 30, min: 0, max: 50 },
+  ],
+  macd: [
+    { id: "rapida", etiqueta: "Media rápida", defecto: 12, min: 1, max: 200 },
+    { id: "lenta", etiqueta: "Media lenta", defecto: 26, min: 1, max: 400 },
+    { id: "senal", etiqueta: "Línea de señal", defecto: 9, min: 1, max: 100 },
+  ],
+  stoch: [
+    periodo(14, "%K longitud"),
+    { id: "suavizado", etiqueta: "%D suavizado", defecto: 3, min: 1, max: 50 },
+    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: 80, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: 20, min: 0, max: 50 },
+  ],
+  cci: [periodo(20)],
+  atr: [periodo(14)],
+  supertrend: [
+    periodo(10, "Periodo ATR"),
+    { id: "multiplicador", etiqueta: "Multiplicador", defecto: 3, min: 0.1, max: 20, paso: 0.1 },
+  ],
+  ichimoku: [
+    { id: "tenkan", etiqueta: "Tenkan-sen (conversión)", defecto: 9, min: 1, max: 200 },
+    { id: "kijun", etiqueta: "Kijun-sen (base)", defecto: 26, min: 1, max: 200 },
+    { id: "senkou", etiqueta: "Senkou span B", defecto: 52, min: 1, max: 400 },
+    { id: "desplazamiento", etiqueta: "Desplazamiento", defecto: 26, min: 0, max: 200 },
+  ],
+  vwap: [],
+  obv: [],
 };
+
+/** Indicadores en los que se puede elegir el precio de origen (cierre, apertura, HL2…). */
+export const ADMITE_FUENTE = new Set(["sma", "ema", "bb", "rsi", "macd"]);
+
+export const FUENTES: { id: FuentePrecio; etiqueta: string }[] = [
+  { id: "close", etiqueta: "Cierre" },
+  { id: "open", etiqueta: "Apertura" },
+  { id: "high", etiqueta: "Máximo" },
+  { id: "low", etiqueta: "Mínimo" },
+  { id: "hl2", etiqueta: "(Máx + Mín) / 2" },
+  { id: "hlc3", etiqueta: "(Máx + Mín + Cierre) / 3" },
+  { id: "ohlc4", etiqueta: "(A + Máx + Mín + C) / 4" },
+];
+
+export interface DefinicionLinea {
+  id: string;
+  etiqueta: string;
+  color: string;
+  grosor?: number;
+  trazo?: TrazoLinea;
+  /** Elementos que solo admiten color (barras del histograma). */
+  soloColor?: boolean;
+}
+
+const unica = (color: string, etiqueta = "Línea"): DefinicionLinea[] => [{ id: "linea", etiqueta, color }];
+const NIVELES: DefinicionLinea = { id: "niveles", etiqueta: "Niveles", color: "#787b86", grosor: 1, trazo: "dashed" };
+
+/** Líneas que pinta cada indicador, con su estilo por defecto. El usuario puede cambiar cada una. */
+export const LINEAS: Record<string, DefinicionLinea[]> = {
+  sma: unica("#2962ff", "Media"),
+  ema: unica("#ff9800", "Media"),
+  vwap: unica("#9c27b0", "VWAP"),
+  vwma: unica("#00bcd4", "VWMA"),
+  bb: [
+    { id: "superior", etiqueta: "Banda superior", color: "#2962ff", grosor: 1, trazo: "dashed" },
+    { id: "base", etiqueta: "Media (base)", color: "#ff9800", grosor: 1 },
+    { id: "inferior", etiqueta: "Banda inferior", color: "#2962ff", grosor: 1, trazo: "dashed" },
+  ],
+  rsi: [{ id: "linea", etiqueta: "RSI", color: "#7e57c2" }, NIVELES],
+  macd: [
+    { id: "macd", etiqueta: "MACD", color: "#2962ff" },
+    { id: "senal", etiqueta: "Señal", color: "#ff9800" },
+    { id: "histSube", etiqueta: "Histograma positivo", color: "#089981", soloColor: true },
+    { id: "histBaja", etiqueta: "Histograma negativo", color: "#f23645", soloColor: true },
+  ],
+  stoch: [
+    { id: "k", etiqueta: "%K", color: "#2962ff" },
+    { id: "d", etiqueta: "%D", color: "#ff9800" },
+    NIVELES,
+  ],
+  cci: [{ id: "linea", etiqueta: "CCI", color: "#ff9800" }, NIVELES],
+  obv: unica("#089981", "OBV"),
+  atr: unica("#f23645", "ATR"),
+  supertrend: [
+    { id: "alcista", etiqueta: "Tendencia alcista", color: "#089981" },
+    { id: "bajista", etiqueta: "Tendencia bajista", color: "#f23645" },
+  ],
+  ichimoku: [
+    { id: "tenkan", etiqueta: "Tenkan-sen", color: "#2962ff", grosor: 1 },
+    { id: "kijun", etiqueta: "Kijun-sen", color: "#b71c1c", grosor: 1 },
+    { id: "spanA", etiqueta: "Senkou span A", color: "#089981", grosor: 1 },
+    { id: "spanB", etiqueta: "Senkou span B", color: "#f23645", grosor: 1 },
+    { id: "chikou", etiqueta: "Chikou span", color: "#ab47bc", grosor: 1 },
+  ],
+};
+
+export const TRAZOS_LINEA: { id: TrazoLinea; etiqueta: string }[] = [
+  { id: "solid", etiqueta: "Continua" },
+  { id: "dashed", etiqueta: "Discontinua" },
+  { id: "dotted", etiqueta: "Punteada" },
+];
+
+export function estiloPorDefecto(definicion: DefinicionLinea): EstiloLineaIndicador {
+  return { color: definicion.color, grosor: definicion.grosor ?? 2, trazo: definicion.trazo ?? "solid", visible: true };
+}
+
+export function estilosPorDefecto(tipo: string): Record<string, EstiloLineaIndicador> {
+  return Object.fromEntries((LINEAS[tipo] ?? []).map((linea) => [linea.id, estiloPorDefecto(linea)]));
+}
+
+/** Estilo de una línea; si falta (indicador guardado con una versión anterior), el de por defecto. */
+export function estiloLinea(indicador: IndicadorActivo, id: string): EstiloLineaIndicador {
+  const guardado = indicador.estilos[id];
+  if (guardado) return guardado;
+  const definicion = LINEAS[indicador.tipo]?.find((linea) => linea.id === id);
+  return definicion ? estiloPorDefecto(definicion) : { color: "#2962ff", grosor: 2, trazo: "solid", visible: true };
+}
+
+/** Color representativo (punto de la leyenda): el de la primera línea visible. */
+export function colorIndicador(indicador: IndicadorActivo): string {
+  const lineas = LINEAS[indicador.tipo] ?? [];
+  const visible = lineas.find((linea) => estiloLinea(indicador, linea.id).visible) ?? lineas[0];
+  return visible ? estiloLinea(indicador, visible.id).color : "#2962ff";
+}
+
+export function parametrosPorDefecto(tipo: string): Record<string, number> {
+  return Object.fromEntries((PARAMETROS[tipo] ?? []).map((parametro) => [parametro.id, parametro.defecto]));
+}
+
+export function crearIndicador(tipo: string): IndicadorActivo {
+  return {
+    uid: crypto.randomUUID(),
+    tipo,
+    params: parametrosPorDefecto(tipo),
+    fuente: ADMITE_FUENTE.has(tipo) ? "close" : undefined,
+    estilos: estilosPorDefecto(tipo),
+  };
+}
+
+/** Devuelve el valor del parámetro limitado a su rango, o el de por defecto si falta. */
+export function valorParametro(indicador: IndicadorActivo, id: string): number {
+  const definicion = PARAMETROS[indicador.tipo]?.find((parametro) => parametro.id === id);
+  const crudo = indicador.params[id];
+  if (!definicion) return crudo ?? 0;
+  if (crudo === undefined || !Number.isFinite(crudo)) return definicion.defecto;
+  return Math.min(definicion.max, Math.max(definicion.min, crudo));
+}
+
+/** Texto corto para la leyenda, p. ej. «SMA 20 cierre» o «MACD 12 26 9». */
+export function resumenIndicador(indicador: IndicadorActivo): string {
+  const valores = (PARAMETROS[indicador.tipo] ?? [])
+    .filter((parametro) => !parametro.id.startsWith("sobre"))
+    .map((parametro) => valorParametro(indicador, parametro.id).toLocaleString("es-ES"));
+  const fuente =
+    indicador.fuente && indicador.fuente !== "close"
+      ? FUENTES.find((item) => item.id === indicador.fuente)?.etiqueta.toLowerCase()
+      : undefined;
+  return [...valores, ...(fuente ? [fuente] : [])].join(" ");
+}
 
 export function nombreIndicador(id: string): string {
   return INDICADORES.find((indicador) => indicador.id === id)?.nombre ?? id;
+}
+
+export function nombreCortoIndicador(id: string): string {
+  const cortos: Record<string, string> = {
+    sma: "SMA",
+    ema: "EMA",
+    bb: "BB",
+    stoch: "Estoc.",
+  };
+  return cortos[id] ?? nombreIndicador(id);
 }
 
 const CLAVE_FAVORITOS = "vistalocal.indicadores.favoritos";

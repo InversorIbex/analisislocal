@@ -16,6 +16,8 @@ import type { EscalaId } from "@/types/chart";
 import type { Dibujo, EstiloDibujo, PuntoDibujo } from "@/types/drawing";
 import {
   extremoRayo,
+  PATRONES,
+  rayosGann,
   NIVELES_EXTENSION,
   NIVELES_RETROCESO,
   nivelesPosicion,
@@ -129,7 +131,7 @@ export class CapaDibujos implements ISeriesPrimitive<Time> {
 
   private pintar(ctx: CanvasRenderingContext2D, ancho: number, alto: number): void {
     for (const dibujo of this.escena.dibujos) {
-      if (this.escena.ocultos && dibujo.id !== "preview") continue;
+      if ((this.escena.ocultos || dibujo.oculto) && dibujo.id !== "preview") continue;
       ctx.save();
       preparar(ctx, dibujo.estilo);
       pintarForma(ctx, dibujo, (punto) => this.proyectar(punto), ancho, alto, this.escena.indice);
@@ -347,6 +349,53 @@ function pintarNuevo(
     flechaMarca(ctx, a, dibujo.tipo === "arrow-up", dibujo.estilo.color);
     return true;
   }
+  if (dibujo.tipo === "date-price-range") {
+    if (!b || !puntos[1]) marca(ctx, a, dibujo.estilo.color);
+    else {
+      pintarCaja(ctx, a, b, true);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      trazo(ctx, { x: (a.x + b.x) / 2, y: a.y }, { x: (a.x + b.x) / 2, y: b.y });
+      trazo(ctx, { x: a.x, y: (a.y + b.y) / 2 }, { x: b.x, y: (a.y + b.y) / 2 });
+      ctx.restore();
+      globo(ctx, textoMedida(puntos[0], puntos[1], indice), (a.x + b.x) / 2, Math.max(a.y, b.y) + 16, dibujo.estilo.color);
+    }
+    return true;
+  }
+  if (dibujo.tipo === "gann-fan") {
+    if (!b) marca(ctx, a, dibujo.estilo.color);
+    else {
+      for (const rayo of rayosGann(a, b)) {
+        const fin = extremoRayo(a, rayo.hacia, ancho, alto);
+        ctx.save();
+        if (rayo.etiqueta !== "1x1") ctx.globalAlpha *= 0.75;
+        trazo(ctx, a, fin);
+        ctx.restore();
+        textoSuelto(ctx, rayo.etiqueta, rayo.hacia.x, rayo.hacia.y, dibujo.estilo.color);
+      }
+    }
+    return true;
+  }
+  if (dibujo.tipo === "flag") {
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2;
+    trazo(ctx, a, { x: a.x, y: a.y - 24 });
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - 24);
+    ctx.lineTo(a.x + 18, a.y - 24);
+    ctx.lineTo(a.x + 13, a.y - 19);
+    ctx.lineTo(a.x + 18, a.y - 14);
+    ctx.lineTo(a.x, a.y - 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+  if (PATRONES[dibujo.tipo]) {
+    pintarPatron(ctx, dibujo, proyectar);
+    return true;
+  }
   if ((dibujo.tipo === "price-range" || dibujo.tipo === "date-range") && b && puntos[0] && puntos[1]) {
     pintarCaja(ctx, a, b, false);
     const texto =
@@ -357,6 +406,122 @@ function pintarNuevo(
     return true;
   }
   return false;
+}
+
+function pintarPatron(
+  ctx: CanvasRenderingContext2D,
+  dibujo: Dibujo,
+  proyectar: (punto: PuntoDibujo) => XY | null,
+): void {
+  const definicion = PATRONES[dibujo.tipo];
+  if (!definicion) return;
+  const pts = dibujo.puntos.map((punto) => proyectar(punto));
+  const xy = pts.filter((punto): punto is XY => punto !== null);
+  if (xy.length === 0) return;
+  if (xy.length === 1 && xy[0]) {
+    marca(ctx, xy[0], dibujo.estilo.color);
+    return;
+  }
+  const precios = dibujo.puntos.map((punto) => punto.price);
+
+  // Relleno suave en los armónicos y en el hombro-cabeza-hombro.
+  const triangulos: [number, number, number][] =
+    dibujo.tipo === "xabcd"
+      ? [
+          [0, 1, 2],
+          [2, 3, 4],
+        ]
+      : dibujo.tipo === "head-shoulders"
+        ? [
+            [0, 1, 2],
+            [2, 3, 4],
+            [4, 5, 6],
+          ]
+        : [];
+  ctx.save();
+  ctx.globalAlpha *= 0.12;
+  for (const [i, j, k] of triangulos) {
+    const p = pts[i];
+    const q = pts[j];
+    const r = pts[k];
+    if (!p || !q || !r) continue;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.lineTo(r.x, r.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.beginPath();
+  xy.forEach((punto, indice) => (indice === 0 ? ctx.moveTo(punto.x, punto.y) : ctx.lineTo(punto.x, punto.y)));
+  ctx.stroke();
+
+  // Ratios de Fibonacci entre tramos (armónicos) y línea de cuello (HCH).
+  const tramo = (i: number, j: number) => Math.abs((precios[j] ?? 0) - (precios[i] ?? 0));
+  const ratio = (num: number, den: number) => (den === 0 ? "—" : (num / den).toFixed(3));
+  const guia = (i: number, j: number, texto: string) => {
+    const p = pts[i];
+    const q = pts[j];
+    if (!p || !q) return;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.globalAlpha *= 0.7;
+    trazo(ctx, p, q);
+    ctx.restore();
+    if (texto) globo(ctx, texto, (p.x + q.x) / 2, (p.y + q.y) / 2, dibujo.estilo.color);
+  };
+  if (dibujo.tipo === "abcd") {
+    guia(0, 2, ratio(tramo(1, 2), tramo(0, 1)));
+    guia(1, 3, ratio(tramo(2, 3), tramo(1, 2)));
+  }
+  if (dibujo.tipo === "xabcd") {
+    guia(0, 2, ratio(tramo(1, 2), tramo(0, 1)));
+    guia(1, 3, ratio(tramo(2, 3), tramo(1, 2)));
+    guia(2, 4, ratio(tramo(3, 4), tramo(2, 3)));
+    guia(0, 4, ratio(tramo(1, 4), tramo(0, 1)));
+  }
+  if (dibujo.tipo === "head-shoulders") {
+    const p = pts[2];
+    const q = pts[4];
+    if (p && q) {
+      const izquierda = pts[0]?.x ?? p.x;
+      const derecha = pts[6]?.x ?? q.x;
+      const pendiente = q.x === p.x ? 0 : (q.y - p.y) / (q.x - p.x);
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      trazo(
+        ctx,
+        { x: izquierda, y: p.y + pendiente * (izquierda - p.x) },
+        { x: derecha, y: p.y + pendiente * (derecha - p.x) },
+      );
+      ctx.restore();
+    }
+  }
+
+  // Etiquetas de cada vértice: encima si es un máximo local, debajo si es un mínimo.
+  pts.forEach((punto, indice) => {
+    const texto = definicion.etiquetas[indice];
+    if (!punto || !texto) return;
+    const previo = precios[indice - 1] ?? precios[indice + 1] ?? 0;
+    const siguiente = precios[indice + 1] ?? previo;
+    const actual = precios[indice] ?? 0;
+    const maximo = actual >= previo && actual >= siguiente;
+    globo(ctx, texto, punto.x, punto.y + (maximo ? -16 : 16), dibujo.estilo.color);
+  });
+}
+
+function textoSuelto(ctx: CanvasRenderingContext2D, texto: string, x: number, y: number, color: string): void {
+  ctx.save();
+  ctx.font = FUENTE;
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
+  ctx.fillStyle = color;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(texto, x + 4, y - 2);
+  ctx.restore();
 }
 
 function pintarCanalFib(

@@ -1,4 +1,5 @@
 import { ChartView } from "@/components/chart/ChartView";
+import { IndicatorSettings } from "@/components/indicators/IndicatorSettings";
 import { DrawingToolbar } from "@/components/layout/DrawingToolbar";
 import { StatusBar } from "@/components/layout/StatusBar";
 import { TopToolbar } from "@/components/layout/TopToolbar";
@@ -14,6 +15,7 @@ export function AppShell() {
         </main>
       </div>
       <StatusBar />
+      <IndicatorSettings />
     </div>
   );
 }

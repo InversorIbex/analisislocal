@@ -77,11 +77,13 @@ export async function cargarVelas(
   ticker: string,
   temporalidad: TemporalidadId,
   signal?: AbortSignal,
+  /** true = ignora la caché (actualización automática o «Actualizar ahora»). */
+  forzar = false,
 ): Promise<Vela[]> {
   const peticion = PETICION[temporalidad];
   const clave = `${ticker}|${peticion.interval}|${peticion.range}|${peticion.agrupar ?? 0}`;
   const guardada = cache.get(clave);
-  if (guardada && Date.now() - guardada.at < TTL) return guardada.velas;
+  if (!forzar && guardada && Date.now() - guardada.at < TTL) return guardada.velas;
 
   const url = `/api/mercado/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${peticion.interval}&range=${peticion.range}&includePrePost=false`;
   const respuesta = await fetch(url, { signal, headers: { Accept: "application/json" } });

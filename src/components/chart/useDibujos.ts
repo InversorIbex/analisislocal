@@ -21,6 +21,21 @@ export interface EditorTexto {
   y: number;
 }
 
+/** Barra flotante que aparece al pulsar un dibujo (Copiar, Eliminar, color…). */
+export interface BarraFlotante {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** Copia que sigue al ratón hasta que el usuario hace clic para soltarla. */
+interface Colocacion {
+  dibujo: Dibujo;
+  originales: PuntoDibujo[];
+  ancla: { x: number; y: number };
+  modo: "libre" | "precio" | "tiempo";
+}
+
 export type MenuContexto =
   | { tipo: "dibujo"; id: string; x: number; y: number }
   | { tipo: "escala"; x: number; y: number };
@@ -69,6 +84,8 @@ export function useDibujos({
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuContexto | null>(null);
   const [editor, setEditor] = useState<EditorTexto | null>(null);
+  const [barra, setBarra] = useState<BarraFlotante | null>(null);
+  const [colocando, setColocando] = useState(false);
 
   const capaRef = useRef<CapaDibujos | null>(null);
   if (capaRef.current === null) capaRef.current = new CapaDibujos();
@@ -86,6 +103,11 @@ export function useDibujos({
   const cursorRef = useRef<PuntoDibujo | null>(null);
   const arrastreRef = useRef<Arrastre | null>(null);
   const portapapelesRef = useRef<Dibujo | null>(null);
+  const colocacionRef = useRef<Colocacion | null>(null);
+  /** Punto (en píxeles del lienzo) donde se pulsó por última vez un dibujo: sirve de «asa» al copiar. */
+  const clicRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  /** Dibujo pulsado con el botón izquierdo cuya barra flotante se mostrará al soltar. */
+  const barraPendienteRef = useRef<string | null>(null);
   const [puedePegar, setPuedePegar] = useState(false);
   const anadirRef = useRef(anadirDibujo);
   const actualizarRef = useRef(actualizarDibujo);
@@ -122,10 +144,12 @@ export function useDibujos({
     let dibujos = dibujosRef.current;
     if (override) dibujos = dibujos.map((dibujo) => (dibujo.id === override.id ? override : dibujo));
     if (preview) dibujos = [...dibujos, preview];
+    const colocacion = colocacionRef.current;
+    if (colocacion) dibujos = [...dibujos, colocacion.dibujo];
     capa.fijar({
       dibujos,
       ocultos: ocultarRef.current,
-      seleccionado: seleccionRef.current,
+      seleccionado: colocacion?.dibujo.id ?? seleccionRef.current,
       indice: indiceNumerico(),
       escala: escalaRef.current,
     });
@@ -190,6 +214,75 @@ export function useDibujos({
     setMenu(null);
   };
 
+  const cerrarBarra = () => {
+    barraPendienteRef.current = null;
+    setBarra(null);
+  };
+
+  const modoDe = (dibujo: Dibujo): Colocacion["modo"] =>
+    dibujo.tipo === "horizontal"
+      ? "precio"
+      : dibujo.tipo === "vertical"
+        ? "tiempo"
+        : "libre";
+
+  /** Empieza a mover una copia de `origen` con el ratón. `ancla` es el punto del lienzo que «agarra» la copia. */
+  const iniciarColocacion = (origen: Dibujo, ancla: { x: number; y: number } | null) => {
+    const capa = capaRef.current;
+    let agarre = ancla;
+    if (!agarre && capa) {
+      const proyectados = origen.puntos.map((punto) => capa.proyectar(punto)).filter((punto) => punto !== null);
+      if (proyectados.length > 0) {
+        agarre = {
+          x: proyectados.reduce((suma, punto) => suma + punto.x, 0) / proyectados.length,
+          y: proyectados.reduce((suma, punto) => suma + punto.y, 0) / proyectados.length,
+        };
+      }
+    }
+    if (!agarre) return;
+    const originales = origen.puntos.map((punto) => ({ ...punto }));
+    colocacionRef.current = {
+      dibujo: {
+        ...origen,
+        id: crypto.randomUUID(),
+        bloqueado: false,
+        oculto: false,
+        puntos: originales,
+        estilo: { ...origen.estilo },
+      },
+      originales,
+      ancla: agarre,
+      modo: modoDe(origen),
+    };
+    cerrarMenu();
+    cerrarBarra();
+    setColocando(true);
+    refrescar();
+  };
+
+  const cancelarColocacion = () => {
+    if (!colocacionRef.current) return;
+    colocacionRef.current = null;
+    setColocando(false);
+    refrescar();
+  };
+
+  const soltarColocacion = (evento: { clientX: number; clientY: number }) => {
+    const colocacion = colocacionRef.current;
+    if (!colocacion) return;
+    const final = colocacion.dibujo;
+    colocacionRef.current = null;
+    setColocando(false);
+    dibujosRef.current = [...dibujosRef.current, final];
+    anadirRef.current(final);
+    seleccionRef.current = final.id;
+    setSeleccion(final.id);
+    const coords = coordenadas(evento, true);
+    if (coords) clicRef.current = { id: final.id, x: coords.x, y: coords.y };
+    setBarra({ id: final.id, x: evento.clientX, y: evento.clientY });
+    refrescar();
+  };
+
   const setValor = (valor: string) => {
     if (!editorRef.current) return;
     const siguiente = { ...editorRef.current, valor };
@@ -248,6 +341,12 @@ export function useDibujos({
   const procesarBajada = (evento: PointerEvent): boolean => {
     const destino = evento.target as HTMLElement | null;
     if (destino?.closest("button, input, textarea, [data-popup]")) return false;
+    if (colocacionRef.current) {
+      if (evento.button === 0) soltarColocacion(evento);
+      else cancelarColocacion();
+      return true;
+    }
+    cerrarBarra();
     if (menuRef.current) {
       cerrarMenu();
       return true;
@@ -264,13 +363,15 @@ export function useDibujos({
       if (impacto) {
         seleccionRef.current = impacto.id;
         setSeleccion(impacto.id);
+        clicRef.current = { id: impacto.id, x: coords.x, y: coords.y };
         refrescar();
       }
       return false;
     }
     if (evento.button !== 0) return false;
     const tipo = herramientaRef.current;
-    if (tipo === "cursor") {
+    // Con la cruz o el puntero, pulsar un dibujo lo selecciona (como en TradingView).
+    if (tipo === "cursor" || tipo === "crosshair") {
       const impacto = capa.impactar(coords.x, coords.y, coords.ancho, coords.alto);
       if (!impacto) {
         if (seleccionRef.current) {
@@ -283,6 +384,8 @@ export function useDibujos({
       const dibujo = dibujosRef.current.find((item) => item.id === impacto.id);
       seleccionRef.current = impacto.id;
       setSeleccion(impacto.id);
+      clicRef.current = { id: impacto.id, x: coords.x, y: coords.y };
+      barraPendienteRef.current = impacto.id;
       if (dibujo && (dibujo.tipo === "text" || dibujo.tipo === "note") && evento.detail >= 2 && dibujo.puntos[0]) {
         abrirEditor(dibujo.tipo, dibujo.puntos[0], dibujo.id, dibujo.texto ?? "");
         refrescar();
@@ -295,7 +398,7 @@ export function useDibujos({
           x: coords.x,
           y: coords.y,
           originales: dibujo.puntos.map((punto) => ({ ...punto })),
-          modo: dibujo.tipo === "horizontal" ? "precio" : dibujo.tipo === "vertical" ? "tiempo" : "libre",
+          modo: modoDe(dibujo),
           vivo: dibujo,
         };
       }
@@ -312,7 +415,18 @@ export function useDibujos({
   const procesarMovimiento = (evento: PointerEvent) => {
     const capa = capaRef.current;
     if (!capa) return;
-    const coords = coordenadas(evento, arrastreRef.current !== null);
+    const coords = coordenadas(evento, arrastreRef.current !== null || colocacionRef.current !== null);
+    const colocacion = colocacionRef.current;
+    if (colocacion && coords) {
+      const dx = coords.x - colocacion.ancla.x;
+      const dy = coords.y - colocacion.ancla.y;
+      const puntos = colocacion.originales.map((punto) =>
+        moverPunto(capa, punto, dx, dy, colocacion.modo, velasRef.current, imanRef.current),
+      );
+      colocacionRef.current = { ...colocacion, dibujo: { ...colocacion.dibujo, puntos } };
+      refrescar();
+      return;
+    }
     if (!coords) {
       if (cursorRef.current) {
         cursorRef.current = null;
@@ -338,14 +452,19 @@ export function useDibujos({
       refrescar();
       return;
     }
-    if (herramientaRef.current === "cursor" && contenedorRef.current) {
+    if ((herramientaRef.current === "cursor" || herramientaRef.current === "crosshair") && contenedorRef.current) {
       const impacto = capa.impactar(coords.x, coords.y, coords.ancho, coords.alto);
       if (impacto) contenedorRef.current.dataset.sobreDibujo = "1";
       else delete contenedorRef.current.dataset.sobreDibujo;
     }
   };
 
-  const procesarSubida = () => {
+  const procesarSubida = (evento: PointerEvent) => {
+    const pendiente = barraPendienteRef.current;
+    barraPendienteRef.current = null;
+    if (pendiente && pendiente === seleccionRef.current && evento.button === 0) {
+      setBarra({ id: pendiente, x: evento.clientX, y: evento.clientY });
+    }
     const arrastre = arrastreRef.current;
     if (!arrastre) return;
     arrastreRef.current = null;
@@ -379,8 +498,11 @@ export function useDibujos({
       cerrarMenu();
       return;
     }
+    cancelarColocacion();
+    cerrarBarra();
     seleccionRef.current = impacto.id;
     setSeleccion(impacto.id);
+    clicRef.current = { id: impacto.id, x: coords.x, y: coords.y };
     const siguiente: MenuContexto = { tipo: "dibujo", id: impacto.id, x: evento.clientX, y: evento.clientY };
     menuRef.current = siguiente;
     setMenu(siguiente);
@@ -403,20 +525,17 @@ export function useDibujos({
   pegarRef.current = () => {
     const origen = portapapelesRef.current;
     if (!origen) return;
-    const copia: Dibujo = {
-      ...origen,
-      id: crypto.randomUUID(),
-      bloqueado: false,
-      puntos: origen.puntos.map((punto) => ({
-        ...punto,
-        time: desplazarTiempo(punto.time, velasRef.current, 8),
-      })),
-      estilo: { ...origen.estilo },
-    };
-    anadirRef.current(copia);
-    seleccionRef.current = copia.id;
-    setSeleccion(copia.id);
-    refrescar();
+    iniciarColocacion(origen, null);
+  };
+
+  /** «Copiar» de la barra flotante o del menú: la copia queda pegada al ratón hasta hacer clic. */
+  const duplicarRef = useRef<() => void>(() => undefined);
+  duplicarRef.current = () => {
+    const id = seleccionRef.current;
+    const dibujo = dibujosRef.current.find((item) => item.id === id);
+    if (!dibujo) return;
+    const ancla = clicRef.current && clicRef.current.id === dibujo.id ? clicRef.current : null;
+    iniciarColocacion(dibujo, ancla);
   };
 
   const procesarTecla = (evento: KeyboardEvent) => {
@@ -436,6 +555,12 @@ export function useDibujos({
       pegarRef.current();
       return;
     }
+    if (evento.key === "Escape" && colocacionRef.current) {
+      evento.preventDefault();
+      evento.stopPropagation();
+      cancelarColocacion();
+      return;
+    }
     if (evento.key === "Escape" && (editorRef.current || anclasRef.current.length > 0 || arrastreRef.current)) {
       evento.preventDefault();
       evento.stopPropagation();
@@ -453,6 +578,7 @@ export function useDibujos({
     eliminarRef.current(id);
     seleccionRef.current = null;
     setSeleccion(null);
+    cerrarBarra();
   };
 
   puenteRef.current = () => {
@@ -468,14 +594,20 @@ export function useDibujos({
 
   useEffect(() => {
     if (seleccion && !estado.dibujos.some((dibujo) => dibujo.id === seleccion)) setSeleccion(null);
-  }, [estado.dibujos, seleccion]);
+    if (barra && !estado.dibujos.some((dibujo) => dibujo.id === barra.id && !dibujo.oculto)) setBarra(null);
+  }, [estado.dibujos, seleccion, barra]);
 
   useEffect(() => {
     refrescar();
   }, [estado.dibujos, ocultarDibujos, seleccion, estado.escala]);
 
   useEffect(() => {
-    if (herramienta !== "cursor") delete contenedorRef.current?.dataset.sobreDibujo;
+    delete contenedorRef.current?.dataset.sobreDibujo;
+    if (esHerramientaDibujo(herramienta)) {
+      colocacionRef.current = null;
+      setColocando(false);
+      setBarra(null);
+    }
     anclasRef.current = [];
     cursorRef.current = null;
     arrastreRef.current = null;
@@ -497,8 +629,8 @@ export function useDibujos({
       evento.preventDefault();
       evento.stopPropagation();
     };
-    const alSubir = () => {
-      procesarSubida();
+    const alSubir = (evento: PointerEvent) => {
+      procesarSubida(evento);
       bloquear = false;
     };
     contenedor.addEventListener("pointerdown", alBajar, true);
@@ -540,24 +672,12 @@ export function useDibujos({
     copiar: () => copiarRef.current(),
     pegar: () => pegarRef.current(),
     puedePegar,
+    duplicar: () => duplicarRef.current(),
+    barra: barra && barra.id === seleccion && !colocando && !menu ? barra : null,
+    cerrarBarra,
+    colocando,
+    cancelarColocacion,
   };
-}
-
-function desplazarTiempo(tiempo: number, velas: Vela[], barras: number): number {
-  if (velas.length === 0) return tiempo;
-  let mejor = 0;
-  let distancia = Number.POSITIVE_INFINITY;
-  velas.forEach((vela, indice) => {
-    const delta = Math.abs(Number(vela.time) - tiempo);
-    if (delta < distancia) {
-      distancia = delta;
-      mejor = indice;
-    }
-  });
-  let destino = mejor + barras;
-  if (destino >= velas.length) destino = Math.max(0, mejor - barras);
-  const vela = velas[destino];
-  return vela ? Number(vela.time) : tiempo;
 }
 
 function construirPreview(tipo: HerramientaId, anclas: PuntoDibujo[], cursor: PuntoDibujo | null): Dibujo | null {
