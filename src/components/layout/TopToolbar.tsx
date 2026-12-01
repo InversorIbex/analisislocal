@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { IndicatorDialog } from "@/components/indicators/IndicatorDialog";
+import {
+  IconoCheck,
+  IconoChevron,
+  IconoCerrar,
+  IconoDeshacer,
+  IconoEngranaje,
+  IconoIndicadores,
+  IconoMas,
+  IconoPantalla,
+  IconoRehacer,
+  IconoTipo,
+} from "@/components/icons/Icons";
+import { LogoSimbolo } from "@/components/symbol/LogoSimbolo";
+import { SymbolSearch } from "@/components/symbol/SymbolSearch";
+import { obtenerSimbolo, recordarSimbolo } from "@/data/symbols";
+import { useBusquedaSimbolos } from "@/lib/market/useBusquedaSimbolos";
+import { alternarTema, fijarFondo, FONDOS_PASTEL, useFondo, useTema } from "@/state/tema";
+import { useCerrarAlExterior } from "@/lib/ui/useCerrarAlExterior";
+import { alternarPantallaCompleta } from "@/lib/tauri/commands";
+import { useChartSession } from "@/state/chartSession";
+import {
+  COLORES_COMPARACION,
+  ESCALAS,
+  TEMPORALIDADES,
+  TEMPORALIDADES_RAPIDAS,
+  TIPOS_GRAFICO,
+  etiquetaTemporalidad,
+} from "@/types/chart";
+
+type MenuId = "tiempo" | "tipo" | "comparar" | "ajustes" | null;
+
+const boton =
+  "flex h-7 items-center justify-center gap-1 rounded px-2 text-[13px] text-tv-muted hover:bg-tv-hover hover:text-tv-text disabled:pointer-events-none disabled:opacity-30";
+const botonActivo = "bg-tv-hover font-medium text-tv-text";
+
+export function TopToolbar() {
+  const sesion = useChartSession();
+  const { estado, busqueda } = sesion;
+  const [menu, setMenu] = useState<MenuId>(null);
+  const [indicadores, setIndicadores] = useState(false);
+  const [pantallaCompleta, setPantallaCompleta] = useState(false);
+  const [consultaComparar, setConsultaComparar] = useState("");
+  const tema = useTema();
+  const fondo = useFondo();
+  const { resultados: sugerenciasBusqueda } = useBusquedaSimbolos(consultaComparar);
+  const sugerencias = sugerenciasBusqueda.slice(0, 16);
+
+  const simboloRef = useRef<HTMLDivElement>(null);
+  const tiempoRef = useRef<HTMLDivElement>(null);
+  const tipoRef = useRef<HTMLDivElement>(null);
+  const compararRef = useRef<HTMLDivElement>(null);
+  const ajustesRef = useRef<HTMLDivElement>(null);
+
+  const cerrarMenu = useCallback(() => setMenu(null), []);
+  useCerrarAlExterior(simboloRef, busqueda.abierta, sesion.cerrarBusqueda);
+  useCerrarAlExterior(tiempoRef, menu === "tiempo", cerrarMenu);
+  useCerrarAlExterior(tipoRef, menu === "tipo", cerrarMenu);
+  useCerrarAlExterior(compararRef, menu === "comparar", cerrarMenu);
+  useCerrarAlExterior(ajustesRef, menu === "ajustes", cerrarMenu);
+
+  useEffect(() => {
+    const sincronizar = () => setPantallaCompleta(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sincronizar);
+    return () => document.removeEventListener("fullscreenchange", sincronizar);
+  }, []);
+
+  const simbolo = obtenerSimbolo(estado.ticker);
+  const temporalidadVisible = TEMPORALIDADES_RAPIDAS.includes(estado.temporalidad);
+
+  const abrir = (id: MenuId) => {
+    sesion.cerrarBusqueda();
+    setMenu((actual) => (actual === id ? null : id));
+  };
+
+  return (
+    <header className="relative z-30 flex h-[38px] shrink-0 items-center gap-1 border-b border-tv-border bg-tv-bg px-1.5">
+      <div className="relative" ref={simboloRef}>
+        <button
+          type="button"
+          onClick={() => {
+            setMenu(null);
+            if (busqueda.abierta) sesion.cerrarBusqueda();
+            else sesion.abrirBusqueda("");
+          }}
+          className="flex h-7 max-w-[220px] items-center gap-2 rounded px-2 hover:bg-tv-hover"
+        >
+          <LogoSimbolo ticker={estado.ticker} />
+          <span className="truncate text-[15px] font-semibold tracking-wide">{estado.ticker}</span>
+          <span className="text-tv-muted">
+            <IconoChevron size={12} />
+          </span>
+        </button>
+        {busqueda.abierta && (
+          <SymbolSearch
+            textoInicial={busqueda.texto}
+            onCerrar={sesion.cerrarBusqueda}
+            onElegir={(ticker) => {
+              sesion.elegirSimbolo(ticker);
+              sesion.cerrarBusqueda();
+            }}
+          />
+        )}
+      </div>
+
+      <div className="relative" ref={compararRef}>
+        <button type="button" aria-label="Comparar" title="Comparar" className={boton} onClick={() => abrir("comparar")}>
+          <IconoMas size={16} />
+        </button>
+        {menu === "comparar" && (
+          <div data-popup className="absolute top-full left-0 z-50 mt-1 w-[320px] rounded-md border border-tv-border bg-tv-panel p-2 shadow-2xl shadow-black/50">
+            <p className="px-1 pb-2 text-[12px] text-tv-muted">Comparar con otro símbolo. Máximo 3.</p>
+            {estado.comparaciones.length > 0 && (
+              <ul className="mb-2 flex flex-col gap-1">
+                {estado.comparaciones.map((ticker, indice) => (
+                  <li key={ticker} className="flex items-center gap-2 rounded px-2 py-1 text-[13px]">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ background: COLORES_COMPARACION[indice] ?? COLORES_COMPARACION[0] }}
+                    />
+                    <span className="flex-1">{ticker}</span>
+                    <button
+                      type="button"
+                      aria-label={`Quitar ${ticker}`}
+                      onClick={() => sesion.quitarComparacion(ticker)}
+                      className="text-tv-muted hover:text-tv-text"
+                    >
+                      <IconoCerrar size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <input
+              value={consultaComparar}
+              onChange={(evento) => setConsultaComparar(evento.target.value)}
+              placeholder="Añadir símbolo"
+              spellCheck={false}
+              className="h-8 w-full rounded bg-tv-bg px-2 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
+            />
+            <ul className="mt-1 max-h-52 overflow-y-auto">
+              {sugerencias.map((item) => {
+                const yaEsta = item.ticker === estado.ticker || estado.comparaciones.includes(item.ticker);
+                return (
+                  <li key={item.ticker}>
+                    <button
+                      type="button"
+                      disabled={yaEsta || estado.comparaciones.length >= 3}
+                      onClick={() => {
+                        recordarSimbolo(item);
+                        sesion.agregarComparacion(item.ticker);
+                        setConsultaComparar("");
+                      }}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] hover:bg-tv-hover disabled:opacity-40"
+                    >
+                      <LogoSimbolo ticker={item.ticker} tam={16} />
+                      <span className="font-medium">{item.ticker}</span>
+                      <span className="truncate text-tv-muted">{item.nombre}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <span className="mx-1 h-4 w-px bg-tv-border" />
+
+      {TEMPORALIDADES_RAPIDAS.map((id) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => sesion.cambiar({ temporalidad: id })}
+          className={`${boton} min-w-7 px-1.5 ${estado.temporalidad === id ? botonActivo : ""}`}
+        >
+          {etiquetaTemporalidad(id)}
+        </button>
+      ))}
+
+      <div className="relative" ref={tiempoRef}>
+        <button
+          type="button"
+          aria-label="Más temporalidades"
+          onClick={() => abrir("tiempo")}
+          className={`${boton} px-1.5 ${temporalidadVisible ? "" : botonActivo}`}
+        >
+          {temporalidadVisible ? null : etiquetaTemporalidad(estado.temporalidad)}
+          <IconoChevron size={12} />
+        </button>
+        {menu === "tiempo" && (
+          <Menu>
+            {TEMPORALIDADES.map((item) => (
+              <MenuOpcion
+                key={item.id}
+                activo={estado.temporalidad === item.id}
+                onClick={() => {
+                  sesion.cambiar({ temporalidad: item.id });
+                  setMenu(null);
+                }}
+              >
+                {item.etiqueta}
+              </MenuOpcion>
+            ))}
+          </Menu>
+        )}
+      </div>
+
+      <span className="mx-1 h-4 w-px bg-tv-border" />
+
+      <div className="relative" ref={tipoRef}>
+        <button type="button" aria-label="Tipo de gráfico" title="Tipo de gráfico" className={boton} onClick={() => abrir("tipo")}>
+          <IconoTipo id={estado.tipo} size={18} />
+          <IconoChevron size={12} />
+        </button>
+        {menu === "tipo" && (
+          <Menu ancho="w-52">
+            {TIPOS_GRAFICO.map((item) => (
+              <MenuOpcion
+                key={item.id}
+                activo={estado.tipo === item.id}
+                onClick={() => {
+                  sesion.cambiar({ tipo: item.id });
+                  setMenu(null);
+                }}
+              >
+                <IconoTipo id={item.id} size={16} />
+                {item.etiqueta}
+              </MenuOpcion>
+            ))}
+          </Menu>
+        )}
+      </div>
+
+      <button type="button" className={`${boton} px-2.5`} onClick={() => setIndicadores(true)}>
+        <IconoIndicadores size={16} />
+        Indicadores
+      </button>
+
+      <span className="mx-1 h-4 w-px bg-tv-border" />
+
+      <button type="button" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" className={boton} disabled={!sesion.puedeDeshacer} onClick={sesion.deshacer}>
+        <IconoDeshacer size={16} />
+      </button>
+      <button type="button" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" className={boton} disabled={!sesion.puedeRehacer} onClick={sesion.rehacer}>
+        <IconoRehacer size={16} />
+      </button>
+
+      <div className="ml-auto flex items-center gap-1">
+        {simbolo ? <span className="mr-2 hidden text-[12px] text-tv-muted lg:inline">{simbolo.nombre}</span> : null}
+        <button
+          type="button"
+          aria-label={tema === "claro" ? "Tema oscuro" : "Tema claro"}
+          title={tema === "claro" ? "Tema oscuro" : "Tema claro"}
+          className={boton}
+          onClick={alternarTema}
+        >
+          <IconoTema sol={tema === "oscuro"} />
+        </button>
+        <div className="relative" ref={ajustesRef}>
+          <button type="button" aria-label="Configuración del gráfico" title="Configuración del gráfico" className={boton} onClick={() => abrir("ajustes")}>
+            <IconoEngranaje size={16} />
+          </button>
+          {menu === "ajustes" && (
+            <div data-popup className="absolute top-full right-0 z-50 mt-1 w-64 rounded-md border border-tv-border bg-tv-panel py-2 shadow-2xl shadow-black/50">
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Escala de precios</p>
+              {ESCALAS.map((item) => (
+                <MenuOpcion
+                  key={item.id}
+                  activo={estado.escala === item.id}
+                  onClick={() => sesion.cambiar({ escala: item.id })}
+                >
+                  {item.id === "normal"
+                    ? "Escala normal"
+                    : item.id === "logarithmic"
+                      ? "Escala logarítmica"
+                      : "Escala porcentual"}
+                </MenuOpcion>
+              ))}
+              <div className="mx-3 my-2 h-px bg-tv-border" />
+              <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-tv-hover">
+                <input
+                  type="checkbox"
+                  checked={estado.cuadricula}
+                  onChange={(evento) => sesion.cambiar({ cuadricula: evento.target.checked })}
+                  className="accent-tv-accent"
+                />
+                Cuadrícula
+              </label>
+              <div className="mx-3 my-2 h-px bg-tv-border" />
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Fondo del gráfico</p>
+              <div className="flex flex-wrap gap-1.5 px-3 py-1">
+                <button
+                  type="button"
+                  aria-label="Fondo del tema"
+                  title="Del tema"
+                  aria-pressed={fondo === "tema"}
+                  onClick={() => fijarFondo("tema")}
+                  className={`h-6 w-6 rounded-full border ${fondo === "tema" ? "border-tv-accent ring-2 ring-tv-accent/40" : "border-tv-border"}`}
+                  style={{ background: tema === "claro" ? "#ffffff" : "#131722" }}
+                />
+                {FONDOS_PASTEL.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={`Fondo ${item.nombre}`}
+                    title={item.nombre}
+                    aria-pressed={fondo === item.id}
+                    onClick={() => fijarFondo(item.id)}
+                    className={`h-6 w-6 rounded-full border ${fondo === item.id ? "border-tv-accent ring-2 ring-tv-accent/40" : "border-black/10"}`}
+                    style={{ background: item.fondo }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Pantalla completa"}
+          title="Pantalla completa"
+          className={boton}
+          onClick={() => {
+            void alternarPantallaCompleta()
+              .then(setPantallaCompleta)
+              .catch(() => undefined);
+          }}
+        >
+          <IconoPantalla size={16} salir={pantallaCompleta} />
+        </button>
+      </div>
+
+      {indicadores ? <IndicatorDialog onCerrar={() => setIndicadores(false)} /> : null}
+    </header>
+  );
+}
+
+function IconoTema({ sol }: { sol: boolean }) {
+  if (sol) {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5Z" />
+    </svg>
+  );
+}
+
+function Menu({ children, ancho = "w-36" }: { children: React.ReactNode; ancho?: string }) {
+  return (
+    <div data-popup className={`absolute top-full left-0 z-50 mt-1 ${ancho} rounded-md border border-tv-border bg-tv-panel py-1 shadow-2xl shadow-black/50`}>
+      {children}
+    </div>
+  );
+}
+
+function MenuOpcion({
+  activo,
+  onClick,
+  children,
+}: {
+  activo: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-tv-text hover:bg-tv-hover"
+    >
+      <span className="flex flex-1 items-center gap-2">{children}</span>
+      {activo ? <IconoCheck size={14} /> : <span className="w-4" />}
+    </button>
+  );
+}
