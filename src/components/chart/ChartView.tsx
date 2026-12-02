@@ -13,7 +13,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import { ControlEscala } from "@/components/chart/ControlEscala";
-import { useDibujos } from "@/components/chart/useDibujos";
+import { useDibujos, type IndicadorBajo } from "@/components/chart/useDibujos";
 import { BarraDibujo, EditorAnotacion, MenuDibujo } from "@/components/drawings/MenuDibujo";
 import { nombreCortoIndicador, nombreIndicador, resumenIndicador } from "@/data/indicators";
 import { IconoEngranaje, IconoOjo } from "@/components/icons/Icons";
@@ -23,6 +23,7 @@ import {
   actualizarIndicadores,
   colorIndicador,
   estirarPaneles,
+  metaSerie,
   montarIndicadores,
 } from "@/lib/chart/pintarIndicadores";
 import { cargarVista, claveDibujos, guardarVista } from "@/lib/drawings/storage";
@@ -467,7 +468,51 @@ export function ChartView() {
     puenteRef.current();
   }
 
-  const interaccion = useDibujos({ contenedorRef, serieRef, indiceRef, velasRef, puenteRef });
+  /** Línea de indicador bajo el ratón (a menos de 5 px), mirando en el panel que toque. */
+  const indicadorEnRef = useRef<(clientX: number, clientY: number) => IndicadorBajo | null>(() => null);
+  indicadorEnRef.current = (clientX, clientY) => {
+    const grafico = graficoRef.current;
+    const contenedor = contenedorRef.current;
+    if (!grafico || !contenedor || indicadoresSerieRef.current.length === 0) return null;
+    const x = clientX - contenedor.getBoundingClientRect().left;
+    const escala = grafico.timeScale();
+    if (x < 0 || x > escala.width()) return null;
+    const logico = escala.coordinateToLogical(x);
+    if (logico === null) return null;
+    const paneles = grafico.panes();
+    for (const serie of indicadoresSerieRef.current) {
+      const meta = metaSerie(serie);
+      if (!meta || serie.seriesType() !== "Line") continue;
+      const panel = paneles[serie.getPane().paneIndex()];
+      const caja = panel?.getHTMLElement()?.getBoundingClientRect();
+      if (!caja || clientY < caja.top || clientY > caja.bottom) continue;
+      const y = clientY - caja.top;
+      // Distancia al tramo de línea entre las dos velas que rodean al ratón.
+      const i0 = Math.floor(Number(logico));
+      const punto = (indice: number) => {
+        const dato = serie.dataByIndex(indice) as { value?: number; time?: Time } | null;
+        if (!dato || typeof dato.value !== "number") return null;
+        const px = escala.logicalToCoordinate(indice as never);
+        const py = serie.priceToCoordinate(dato.value);
+        return px === null || py === null ? null : { x: Number(px), y: Number(py) };
+      };
+      const p = punto(i0);
+      const q = punto(i0 + 1);
+      const d = p && q ? distanciaSegmento(x, y, p, q) : p ? Math.hypot(x - p.x, y - p.y) : q ? Math.hypot(x - q.x, y - q.y) : Infinity;
+      if (d <= 5) return meta;
+    }
+    return null;
+  };
+
+  const { abrirAjustes } = useChartSession();
+  const interaccion = useDibujos({
+    contenedorRef,
+    serieRef,
+    velasRef,
+    puenteRef,
+    indicadorEn: indicadorEnRef,
+    onAjustesIndicador: (uid) => abrirAjustes({ modo: "editar", uid }),
+  });
   const simbolo = obtenerSimbolo(estado.ticker);
 
   return (
@@ -505,6 +550,7 @@ export function ChartView() {
           menu={interaccion.menu}
           onCerrar={interaccion.cerrarMenu}
           onCopiar={interaccion.duplicar}
+          onEditarTexto={interaccion.editarTexto}
         />
       ) : null}
       {interaccion.barra ? (
@@ -692,8 +738,17 @@ function modoDeCruz(herramienta: HerramientaId, iman: Iman): CrosshairMode {
   return CrosshairMode.Normal;
 }
 
+function distanciaSegmento(x: number, y: number, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const largo = dx * dx + dy * dy;
+  const t = largo === 0 ? 0 : Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / largo));
+  return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+}
+
 function claseCursor(herramienta: HerramientaId): string {
   if (herramienta === "cursor") return "cursor-seleccion";
-  if (herramienta === "text" || herramienta === "note") return "cursor-texto";
+  if (herramienta === "text" || herramienta === "note" || herramienta === "callout") return "cursor-texto";
+  if (herramienta === "zoom") return "cursor-lupa";
   return "cursor-cruz";
 }

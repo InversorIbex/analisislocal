@@ -27,11 +27,12 @@ Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico
 |---|---|
 | 🕯️ **7 tipos de gráfico** | Velas, velas huecas, Heikin Ashi, barras, línea, área y línea base |
 | ⏱️ **10 temporalidades** | De 1 minuto a mensual |
-| ✏️ **Más de 35 herramientas de dibujo** | Tendencias, canales, Fibonacci, abanico de Gann, patrones armónicos XABCD/ABCD, hombro-cabeza-hombro, ondas de Elliott, posiciones largas/cortas, medidores, textos, notas, banderas… |
+| ✏️ **Más de 70 herramientas de dibujo** | Tendencias, canales, regresión, horquillas, Fibonacci (retroceso, extensión, abanico, círculos, arcos), caja y abanico de Gann, patrones armónicos, ondas de Elliott, pinceles, flechas, formas (rectángulo girado, polilínea, arco, curvas…), globos de texto, iconos, posiciones largas/cortas, medidores… Se puede dibujar también en la zona futura del gráfico |
+| ⭐ **Lista de seguimiento** | A la derecha: tus acciones con precio y variación del día; un clic y abres su gráfico |
 | 📊 **14 indicadores, configurables** | SMA, EMA, Bollinger, RSI, MACD, Estocástico, Ichimoku, Supertrend, VWAP, ATR, CCI, OBV, VWMA y volumen. **Tú eliges los valores**: una media de 50 o de 200 sesiones, un RSI de 9… y puedes repetir el mismo indicador con valores distintos |
 | 🟢 **Precios en directo** | Se actualizan solos (cada 30 s en 1m/5m, 1 min en intradía, 2 min en diario) sin mover tu zoom ni tus dibujos. Se pausa con un clic |
 | 🎨 **Estilo de cada línea** | Color, grosor, trazo y visibilidad de cada línea de cada indicador (bandas de Bollinger, MACD/señal/histograma, Ichimoku…) |
-| 💾 **Todo se guarda solo** | Cada gráfico recuerda sus dibujos, sus indicadores (con valores y colores) y tu zoom. Al abrir la app vuelves al último gráfico que tenías |
+| 💾 **Todo se guarda solo** | Cada gráfico recuerda sus dibujos y tu zoom; tus indicadores (con valores y colores) te acompañan de un ticker a otro. Al abrir la app vuelves al último gráfico que tenías |
 | 🔁 **Comparar símbolos** | Hasta 3 tickers superpuestos en escala porcentual |
 | 🌗 **Tema claro y oscuro** | Y fondos pastel si prefieres algo más suave |
 | ↩️ **Deshacer / rehacer** | Hasta 100 pasos |
@@ -130,6 +131,16 @@ Empieza a escribir en cualquier parte del gráfico (por ejemplo `MSFT`) y se abr
 
 ¿Quieres cambiarlo después? **Pulsa su nombre en la leyenda** (arriba a la izquierda del gráfico). Al pasar el ratón por encima aparecen 👁 ocultar, ⚙ configuración y × eliminar.
 
+También puedes ir directamente a la línea: al pasar el ratón por encima de una media móvil (o cualquier línea de un indicador) el cursor cambia a flecha; **clic derecho** para cambiar su color, grosor y trazo, abrir la configuración, ocultarla o eliminarla, y **doble clic** para abrir la configuración.
+
+Los indicadores son **los mismos para todos los tickers**: si pones una SMA 50 en AAPL, la sigues viendo al pasar a MSFT.
+
+### Lista de seguimiento
+El panel de la derecha muestra las acciones que sigues con su **último precio, variación y variación %** (se actualiza cada minuto). Un clic abre su gráfico.
+- **+** busca y añade un símbolo; la **⭐** junto al ticker (arriba) añade o quita el que estás viendo.
+- Pasa el ratón por una fila y pulsa **×** para quitarla; **arrástrala** para cambiar el orden.
+- El icono de la columna derecha muestra u oculta el panel.
+
 > Truco: en los campos numéricos, las flechas <kbd>↑</kbd> <kbd>↓</kbd> suben y bajan el valor, e <kbd>Intro</kbd> guarda.
 
 ### Precios en directo
@@ -154,25 +165,33 @@ Elige una herramienta en la barra izquierda (al pasar el ratón por cada icono s
 
 | Grupo | Herramientas |
 |---|---|
-| Líneas | Tendencia, extendida, rayo, línea de información, horizontal, rayo horizontal, vertical, cruz, canal paralelo, horquilla de Andrews |
-| Gann y Fibonacci | Retroceso, extensión, canal y zonas temporales de Fibonacci, abanico de Gann |
-| Patrones | XABCD (con ratios), ABCD, hombro-cabeza-hombro (con línea de cuello), onda de impulso de Elliott |
-| Formas | Rectángulo, triángulo, elipse, círculo, flecha |
-| Anotaciones | Texto, nota, etiqueta de precio, flechas arriba/abajo, bandera |
-| Posiciones | Larga y corta (con zona de objetivo y stop) |
-| Medición | Precio y tiempo, rango de precio, rango de fechas, rango de fechas y precio |
+| Líneas | Tendencia, rayo, línea de información, extendida, ángulo de tendencia, horizontal, rayo horizontal, vertical, cruz · Canales: paralelo, regresión, techo/suelo plano, disjunto · Horquillas: Andrews, Schiff, Schiff modificada |
+| Gann y Fibonacci | Retroceso, extensión, canal, zonas temporales, abanico, círculos y arcos de Fibonacci · Caja y abanico de Gann |
+| Patrones | XABCD y Cypher (con ratios), hombro-cabeza-hombro, ABCD, triángulo, tres impulsos · Elliott: impulso 12345, correctiva ABC, triangular ABCDE, combinación WXY |
+| Previsión y medición | Posición larga y corta · Rango de precio, de fechas y de fechas y precio |
+| Formas geométricas | Pinceles: pincel y rotulador (a mano alzada) · Flechas: marcador, flecha, marcas arriba/abajo · Formas: rectángulo, rectángulo girado, trayecto, círculo, elipse, polilínea, triángulo, arco, curva, curva doble |
+| Anotaciones | Texto, nota, globo de texto, etiqueta de precio, bandera |
+| Iconos | Corazón, estrella, visto bueno, aspa, pulgares, fuego, cohete, campana, atención, dinero, diana |
+
+- **Pincel y rotulador**: arrastra con el botón pulsado.
+- **Trayecto y polilínea**: un clic por punto; termina con **doble clic**, <kbd>Intro</kbd> o clic derecho. La polilínea se cierra si pulsas sobre su primer punto.
+- Puedes dibujar también en el **hueco de la derecha** (fechas futuras).
 
 ### Editar, copiar y mover un dibujo
 - **Haz clic en una línea** y aparece una barra flotante con **color**, **grosor**, **Copiar**, **bloquear** y **Eliminar**.
-- Al pulsar **Copiar**, el cursor cambia a una flecha de mover ✥ y **la copia va pegada al ratón**. Llévala donde quieras y **haz clic para soltarla**. <kbd>Esc</kbd> cancela.
+- Al pasar el ratón por encima de un dibujo el cursor cambia a flecha (y a mano sobre sus puntos de agarre).
+- Al pulsar **Copiar**, **la copia va pegada al ratón**: pulsa, **arrástrala con el botón pulsado y suéltala** donde quieras (o haz un clic simple). Así colocas líneas paralelas en un momento. <kbd>Esc</kbd> cancela.
+- **<kbd>Ctrl</kbd> + arrastrar** un dibujo crea una copia y la mueve, dejando el original en su sitio.
 - **Arrastra** la línea para moverla, o sus extremos para cambiar su forma.
-- **Clic derecho** sobre un dibujo: más opciones (paleta completa, trazo continuo/discontinuo/punteado, opacidad).
+- **Clic derecho** sobre un dibujo: paleta completa, grosor, trazo, opacidad, editar texto, copiar, traer al frente / enviar al fondo, ocultar, bloquear y eliminar.
 - La paleta tiene **40 colores** y un selector de **color personalizado** para cualquier otro tono.
 
 ### Barra izquierda: abajo del todo
 
 | Icono | Función |
 |---|---|
+| 📏 Medir | Mide precio, porcentaje, velas y tiempo entre dos puntos |
+| 🔍 Ampliar | Arrastra sobre el gráfico para hacer zoom en ese tramo |
 | 🧲 Imán | Pega los puntos al cierre (débil) o a apertura/máximo/mínimo/cierre (fuerte) |
 | ✏️ Mantener herramienta | Sigue dibujando con la misma herramienta sin volver a elegirla |
 | 🔒 Bloquear todos | Evita mover dibujos sin querer |
@@ -197,6 +216,9 @@ Elige una herramienta en la barra izquierda (al pasar el ratón por cada icono s
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd> o <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>Z</kbd> | Rehacer |
 | <kbd>Esc</kbd> | Cancelar el dibujo o la copia en curso y volver a la cruz |
 | Doble clic en un texto | Editarlo |
+| Doble clic en una línea de indicador | Abrir su configuración |
+| <kbd>Intro</kbd> / doble clic | Terminar un trayecto o una polilínea |
+| <kbd>Ctrl</kbd> + arrastrar un dibujo | Clonarlo |
 
 ---
 
@@ -207,7 +229,8 @@ Todo queda en el almacenamiento local (`localStorage`) del navegador o de la ven
 | Qué | Clave | Se guarda por |
 |---|---|---|
 | Dibujos (puntos, color, grosor, trazo, opacidad, texto, bloqueo, visibilidad) | `vistalocal.dibujos.v1` | símbolo + temporalidad (`AAPL\|1D`) |
-| Indicadores (parámetros, fuente, color/grosor/trazo de cada línea, visibilidad) | `vistalocal.indicadores.v1` | símbolo (`AAPL`) |
+| Indicadores (parámetros, fuente, color/grosor/trazo de cada línea, visibilidad) | `vistalocal.indicadores.v2` | — (los mismos para todos los símbolos) |
+| Lista de seguimiento y si el panel está abierto | `vistalocal.seguimiento.v1` · `vistalocal.seguimiento.abierto` | — |
 | Zoom y posición del gráfico | `vistalocal.vistas.v1` | símbolo + temporalidad |
 | Último gráfico abierto (símbolo, temporalidad, tipo, escala, cuadrícula, comparaciones) | `vistalocal.sesion.v1` | — |
 | Indicadores favoritos | `vistalocal.indicadores.favoritos` | — |

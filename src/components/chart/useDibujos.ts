@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { ISeriesApi, SeriesType, Time } from "lightweight-charts";
+import type { ISeriesApi, SeriesType } from "lightweight-charts";
 import {
   crearDibujo,
   esHerramientaDibujo,
   estiloInicial,
+  MULTIPUNTO,
   puntosNecesarios,
+  TRAZO_LIBRE,
 } from "@/lib/drawings/geometry";
 import { CapaDibujos } from "@/lib/drawings/primitive";
 import { useChartSession } from "@/state/chartSession";
@@ -14,7 +16,7 @@ import type { Vela } from "@/types/market";
 
 export interface EditorTexto {
   id?: string;
-  tipo: "text" | "note";
+  tipo: "text" | "note" | "callout";
   punto: PuntoDibujo;
   valor: string;
   x: number;
@@ -28,16 +30,28 @@ export interface BarraFlotante {
   y: number;
 }
 
-/** Copia que sigue al ratón hasta que el usuario hace clic para soltarla. */
+/**
+ * Copia que sigue al ratón. Se suelta al levantar el botón: se puede pulsar,
+ * arrastrar y soltar donde se quiera, o hacer un clic simple.
+ */
 interface Colocacion {
   dibujo: Dibujo;
   originales: PuntoDibujo[];
   ancla: { x: number; y: number };
   modo: "libre" | "precio" | "tiempo";
+  /** true desde que se pulsa el botón: al levantarlo se suelta la copia. */
+  agarrada: boolean;
+}
+
+/** Línea de un indicador que hay bajo el ratón. */
+export interface IndicadorBajo {
+  uid: string;
+  linea: string;
 }
 
 export type MenuContexto =
   | { tipo: "dibujo"; id: string; x: number; y: number }
+  | { tipo: "indicador"; uid: string; linea: string; x: number; y: number }
   | { tipo: "escala"; x: number; y: number };
 
 interface Arrastre {
@@ -48,6 +62,8 @@ interface Arrastre {
   originales: PuntoDibujo[];
   modo: "libre" | "precio" | "tiempo";
   vivo: Dibujo;
+  /** Ctrl + arrastrar: se mueve una copia y el original se queda donde estaba. */
+  clon: boolean;
 }
 
 interface Coordenadas {
@@ -60,15 +76,18 @@ interface Coordenadas {
 export function useDibujos({
   contenedorRef,
   serieRef,
-  indiceRef,
   velasRef,
   puenteRef,
+  indicadorEn,
+  onAjustesIndicador,
 }: {
   contenedorRef: RefObject<HTMLDivElement | null>;
   serieRef: RefObject<ISeriesApi<SeriesType> | null>;
-  indiceRef: RefObject<Map<Time, number>>;
   velasRef: RefObject<Vela[]>;
   puenteRef: { current: () => void };
+  /** Línea de indicador bajo unas coordenadas de pantalla, si la hay. */
+  indicadorEn: RefObject<(clientX: number, clientY: number) => IndicadorBajo | null>;
+  onAjustesIndicador: (uid: string) => void;
 }) {
   const {
     estado,
@@ -108,6 +127,13 @@ export function useDibujos({
   const clicRef = useRef<{ id: string; x: number; y: number } | null>(null);
   /** Dibujo pulsado con el botón izquierdo cuya barra flotante se mostrará al soltar. */
   const barraPendienteRef = useRef<string | null>(null);
+  /** Trazo a mano alzada (pincel, rotulador) mientras se arrastra. */
+  const trazoLibreRef = useRef<Dibujo | null>(null);
+  const ultimoTrazoRef = useRef<{ x: number; y: number } | null>(null);
+  /** Rectángulo de la lupa mientras se arrastra. */
+  const zoomRef = useRef<{ x: number; desde: PuntoDibujo; hasta: PuntoDibujo } | null>(null);
+  const ajustesIndicadorRef = useRef(onAjustesIndicador);
+  ajustesIndicadorRef.current = onAjustesIndicador;
   const [puedePegar, setPuedePegar] = useState(false);
   const anadirRef = useRef(anadirDibujo);
   const actualizarRef = useRef(actualizarDibujo);
@@ -128,29 +154,35 @@ export function useDibujos({
   eliminarRef.current = eliminarDibujo;
   setHerramientaRef.current = setHerramienta;
 
-  const indiceNumerico = () => {
-    const mapa = new Map<number, number>();
-    indiceRef.current.forEach((valor, tiempo) => mapa.set(Number(tiempo), valor));
-    return mapa;
-  };
-
   const refrescar = () => {
     const capa = capaRef.current;
     if (!capa) return;
-    const override = arrastreRef.current?.vivo ?? null;
-    const preview = arrastreRef.current
+    const arrastre = arrastreRef.current;
+    const override = arrastre && !arrastre.clon ? arrastre.vivo : null;
+    const preview = arrastre
       ? null
       : construirPreview(herramientaRef.current, anclasRef.current, cursorRef.current);
     let dibujos = dibujosRef.current;
     if (override) dibujos = dibujos.map((dibujo) => (dibujo.id === override.id ? override : dibujo));
+    if (arrastre?.clon) dibujos = [...dibujos, arrastre.vivo];
     if (preview) dibujos = [...dibujos, preview];
+    if (trazoLibreRef.current) dibujos = [...dibujos, trazoLibreRef.current];
+    const zoom = zoomRef.current;
+    if (zoom) {
+      dibujos = [
+        ...dibujos,
+        { id: "preview", tipo: "zoom", puntos: [zoom.desde, zoom.hasta], estilo: estiloInicial("rectangle"), bloqueado: false },
+      ];
+    }
     const colocacion = colocacionRef.current;
     if (colocacion) dibujos = [...dibujos, colocacion.dibujo];
+    const velas = velasRef.current;
     capa.fijar({
       dibujos,
       ocultos: ocultarRef.current,
-      seleccionado: colocacion?.dibujo.id ?? seleccionRef.current,
-      indice: indiceNumerico(),
+      seleccionado: colocacion?.dibujo.id ?? (arrastre?.clon ? arrastre.vivo.id : seleccionRef.current),
+      tiempos: velas.map((vela) => Number(vela.time)),
+      cierres: velas.map((vela) => vela.close),
       escala: escalaRef.current,
     });
   };
@@ -170,7 +202,7 @@ export function useDibujos({
     return { x: cajaLienzo.left - caja.left + x, y: cajaLienzo.top - caja.top + y };
   };
 
-  const abrirEditor = (tipo: "text" | "note", punto: PuntoDibujo, id?: string, valor = "") => {
+  const abrirEditor = (tipo: EditorTexto["tipo"], punto: PuntoDibujo, id?: string, valor = "") => {
     const proy = capaRef.current?.proyectar(punto);
     const sitio = proy ? posicion(proy.x, proy.y) : { x: 80, y: 80 };
     const siguiente: EditorTexto = { id, tipo, punto, valor, x: sitio.x, y: sitio.y };
@@ -190,7 +222,7 @@ export function useDibujos({
         dibujosRef.current = dibujosRef.current.filter((dibujo) => dibujo.id !== actual.id);
         eliminarRef.current(actual.id);
       }
-    } else if (texto) {
+    } else if (texto && actual.tipo !== "callout") {
       const dibujo = crearDibujo(actual.tipo, [actual.punto], texto);
       dibujosRef.current = [...dibujosRef.current, dibujo];
       anadirRef.current(dibujo);
@@ -253,6 +285,7 @@ export function useDibujos({
       originales,
       ancla: agarre,
       modo: modoDe(origen),
+      agarrada: false,
     };
     cerrarMenu();
     cerrarBarra();
@@ -332,17 +365,51 @@ export function useDibujos({
       dibujosRef.current = [...dibujosRef.current, dibujo];
       anadirRef.current(dibujo);
       soltarHerramienta();
+      // El globo de texto pide su texto nada más colocarlo.
+      if (tipo === "callout" && siguientes[1]) abrirEditor("callout", siguientes[1], dibujo.id);
     } else {
       anclasRef.current = siguientes;
     }
     refrescar();
   };
 
+  /** Termina un trayecto o una polilínea (doble clic, Intro o clic sobre el primer punto). */
+  const terminarMultipunto = (cerrado = false) => {
+    const tipo = herramientaRef.current;
+    const anclas = anclasRef.current;
+    anclasRef.current = [];
+    cursorRef.current = null;
+    if (anclas.length >= 2) {
+      const dibujo: Dibujo = { ...crearDibujo(tipo, anclas), ...(cerrado ? { cerrado: true } : {}) };
+      dibujosRef.current = [...dibujosRef.current, dibujo];
+      anadirRef.current(dibujo);
+      soltarHerramienta();
+    }
+    refrescar();
+  };
+
+  /**
+   * Doble clic propio: en Chrome los `pointerdown` llegan con `detail = 0`,
+   * así que se compara con la pulsación anterior (menos de 400 ms y 6 px).
+   */
+  const ultimaPulsacionRef = useRef<{ t: number; x: number; y: number } | null>(null);
+  const esDobleClic = (evento: PointerEvent): boolean => {
+    const previa = ultimaPulsacionRef.current;
+    const ahora = { t: evento.timeStamp, x: evento.clientX, y: evento.clientY };
+    const doble =
+      evento.detail >= 2 ||
+      (!!previa && ahora.t - previa.t < 400 && Math.hypot(ahora.x - previa.x, ahora.y - previa.y) <= 6);
+    ultimaPulsacionRef.current = doble ? null : ahora;
+    return doble;
+  };
+
   const procesarBajada = (evento: PointerEvent): boolean => {
     const destino = evento.target as HTMLElement | null;
+    const doble = evento.button === 0 && !destino?.closest("button, input, textarea, [data-popup]") && esDobleClic(evento);
     if (destino?.closest("button, input, textarea, [data-popup]")) return false;
     if (colocacionRef.current) {
-      if (evento.button === 0) soltarColocacion(evento);
+      // Se agarra la copia: sigue al ratón mientras el botón esté pulsado y se suelta al levantarlo.
+      if (evento.button === 0) colocacionRef.current = { ...colocacionRef.current, agarrada: true };
       else cancelarColocacion();
       return true;
     }
@@ -359,6 +426,10 @@ export function useDibujos({
     const coords = coordenadas(evento, false);
     if (!capa || !coords) return false;
     if (evento.button === 2) {
+      if (anclasRef.current.length > 0 && MULTIPUNTO.has(herramientaRef.current)) {
+        terminarMultipunto();
+        return true;
+      }
       const impacto = capa.impactar(coords.x, coords.y, coords.ancho, coords.alto);
       if (impacto) {
         seleccionRef.current = impacto.id;
@@ -379,6 +450,14 @@ export function useDibujos({
           setSeleccion(null);
           refrescar();
         }
+        // Doble clic sobre la línea de un indicador: abre su configuración.
+        if (doble) {
+          const indicador = indicadorEn.current(evento.clientX, evento.clientY);
+          if (indicador) {
+            ajustesIndicadorRef.current(indicador.uid);
+            return true;
+          }
+        }
         return false;
       }
       const dibujo = dibujosRef.current.find((item) => item.id === impacto.id);
@@ -386,26 +465,68 @@ export function useDibujos({
       setSeleccion(impacto.id);
       clicRef.current = { id: impacto.id, x: coords.x, y: coords.y };
       barraPendienteRef.current = impacto.id;
-      if (dibujo && (dibujo.tipo === "text" || dibujo.tipo === "note") && evento.detail >= 2 && dibujo.puntos[0]) {
-        abrirEditor(dibujo.tipo, dibujo.puntos[0], dibujo.id, dibujo.texto ?? "");
-        refrescar();
-        return true;
+      if (dibujo && esEditable(dibujo) && doble) {
+        const sitio = dibujo.tipo === "callout" ? dibujo.puntos[1] : dibujo.puntos[0];
+        if (sitio) {
+          abrirEditor(dibujo.tipo as EditorTexto["tipo"], sitio, dibujo.id, dibujo.texto ?? "");
+          refrescar();
+          return true;
+        }
       }
-      if (dibujo && !dibujo.bloqueado) {
+      const clonar = (evento.ctrlKey || evento.metaKey) && impacto.parte === "cuerpo";
+      if (dibujo && (clonar || !dibujo.bloqueado)) {
+        const originales = dibujo.puntos.map((punto) => ({ ...punto }));
         arrastreRef.current = {
           id: dibujo.id,
-          parte: impacto.parte,
+          parte: clonar ? "cuerpo" : impacto.parte,
           x: coords.x,
           y: coords.y,
-          originales: dibujo.puntos.map((punto) => ({ ...punto })),
+          originales,
           modo: modoDe(dibujo),
-          vivo: dibujo,
+          vivo: clonar
+            ? { ...dibujo, id: crypto.randomUUID(), bloqueado: false, oculto: false, estilo: { ...dibujo.estilo } }
+            : dibujo,
+          clon: clonar,
         };
+        if (clonar) barraPendienteRef.current = null;
       }
       refrescar();
       return true;
     }
+    if (tipo === "zoom") {
+      const leido = capa.leer(coords.x, coords.y, true);
+      if (!leido) return false;
+      zoomRef.current = { x: coords.x, desde: leido, hasta: leido };
+      refrescar();
+      return true;
+    }
     if (!esHerramientaDibujo(tipo)) return false;
+    if (TRAZO_LIBRE.has(tipo)) {
+      const leido = capa.leer(coords.x, coords.y, true);
+      if (!leido) return false;
+      trazoLibreRef.current = { ...crearDibujo(tipo, [leido]), id: "preview" };
+      ultimoTrazoRef.current = { x: coords.x, y: coords.y };
+      refrescar();
+      return true;
+    }
+    if (MULTIPUNTO.has(tipo) && anclasRef.current.length > 0) {
+      // Doble clic: el primer clic ya puso el último punto, el segundo termina.
+      if (doble) {
+        terminarMultipunto();
+        return true;
+      }
+      // Clic sobre el primer punto: la polilínea se cierra.
+      const primero = anclasRef.current[0] ? capa.proyectar(anclasRef.current[0]) : null;
+      if (
+        tipo === "polyline" &&
+        primero &&
+        anclasRef.current.length >= 3 &&
+        Math.hypot(primero.x - coords.x, primero.y - coords.y) <= 8
+      ) {
+        terminarMultipunto(true);
+        return true;
+      }
+    }
     const leido = capa.leer(coords.x, coords.y);
     if (!leido) return false;
     colocar(imantar(leido, velasRef.current, imanRef.current));
@@ -421,10 +542,31 @@ export function useDibujos({
       const dx = coords.x - colocacion.ancla.x;
       const dy = coords.y - colocacion.ancla.y;
       const puntos = colocacion.originales.map((punto) =>
-        moverPunto(capa, punto, dx, dy, colocacion.modo, velasRef.current, imanRef.current),
+        moverPunto(capa, punto, dx, dy, colocacion.modo, velasRef.current, imanRef.current, TRAZO_LIBRE.has(colocacion.dibujo.tipo)),
       );
       colocacionRef.current = { ...colocacion, dibujo: { ...colocacion.dibujo, puntos } };
       refrescar();
+      return;
+    }
+    const trazoLibre = trazoLibreRef.current;
+    if (trazoLibre) {
+      const libre = coordenadas(evento, true);
+      const ultimo = ultimoTrazoRef.current;
+      if (!libre || (ultimo && Math.hypot(libre.x - ultimo.x, libre.y - ultimo.y) < 3)) return;
+      const leido = capa.leer(libre.x, libre.y, true);
+      if (!leido) return;
+      ultimoTrazoRef.current = { x: libre.x, y: libre.y };
+      trazoLibreRef.current = { ...trazoLibre, puntos: [...trazoLibre.puntos, leido] };
+      refrescar();
+      return;
+    }
+    if (zoomRef.current) {
+      const libre = coordenadas(evento, true);
+      const leido = libre ? capa.leer(libre.x, libre.y, true) : null;
+      if (leido) {
+        zoomRef.current = { ...zoomRef.current, hasta: leido };
+        refrescar();
+      }
       return;
     }
     if (!coords) {
@@ -440,26 +582,74 @@ export function useDibujos({
       const dy = coords.y - arrastreRef.current.y;
       const puntos = arrastreRef.current.originales.map((punto, indice) => {
         if (arrastreRef.current?.parte !== "cuerpo" && arrastreRef.current?.parte !== indice) return punto;
-        return moverPunto(capa, punto, dx, dy, arrastreRef.current?.modo ?? "libre", velasRef.current, imanRef.current);
+        return moverPunto(
+          capa,
+          punto,
+          dx,
+          dy,
+          arrastreRef.current?.modo ?? "libre",
+          velasRef.current,
+          imanRef.current,
+          TRAZO_LIBRE.has(arrastreRef.current?.vivo.tipo ?? "trendline"),
+        );
       });
       arrastreRef.current = { ...arrastreRef.current, vivo: { ...arrastreRef.current.vivo, puntos } };
       refrescar();
       return;
     }
     if (esHerramientaDibujo(herramientaRef.current)) {
+      if (TRAZO_LIBRE.has(herramientaRef.current)) return;
       const leido = capa.leer(coords.x, coords.y);
       cursorRef.current = leido ? imantar(leido, velasRef.current, imanRef.current) : null;
       refrescar();
       return;
     }
     if ((herramientaRef.current === "cursor" || herramientaRef.current === "crosshair") && contenedorRef.current) {
+      // Sobre un dibujo o la línea de un indicador el cursor pasa a ser una flecha
+      // (y una mano sobre las asas de un dibujo seleccionado).
       const impacto = capa.impactar(coords.x, coords.y, coords.ancho, coords.alto);
-      if (impacto) contenedorRef.current.dataset.sobreDibujo = "1";
+      const sobre = impacto
+        ? impacto.parte === "cuerpo"
+          ? "1"
+          : "asa"
+        : indicadorEn.current(evento.clientX, evento.clientY)
+          ? "1"
+          : null;
+      if (sobre) contenedorRef.current.dataset.sobreDibujo = sobre;
       else delete contenedorRef.current.dataset.sobreDibujo;
     }
   };
 
   const procesarSubida = (evento: PointerEvent) => {
+    if (colocacionRef.current?.agarrada && evento.button === 0) {
+      soltarColocacion(evento);
+      return;
+    }
+    const trazoLibre = trazoLibreRef.current;
+    if (trazoLibre) {
+      trazoLibreRef.current = null;
+      ultimoTrazoRef.current = null;
+      if (trazoLibre.puntos.length >= 2) {
+        const dibujo = { ...trazoLibre, id: crypto.randomUUID(), estilo: estiloInicial(trazoLibre.tipo) };
+        dibujosRef.current = [...dibujosRef.current, dibujo];
+        anadirRef.current(dibujo);
+        soltarHerramienta();
+      }
+      refrescar();
+      return;
+    }
+    const zoom = zoomRef.current;
+    if (zoom) {
+      zoomRef.current = null;
+      const capa = capaRef.current;
+      const p = capa?.proyectar(zoom.desde);
+      const q = capa?.proyectar(zoom.hasta);
+      if (capa && p && q) capa.ampliar(p.x, q.x);
+      herramientaRef.current = "crosshair";
+      setHerramientaRef.current("crosshair");
+      refrescar();
+      return;
+    }
     const pendiente = barraPendienteRef.current;
     barraPendienteRef.current = null;
     if (pendiente && pendiente === seleccionRef.current && evento.button === 0) {
@@ -468,6 +658,16 @@ export function useDibujos({
     const arrastre = arrastreRef.current;
     if (!arrastre) return;
     arrastreRef.current = null;
+    if (arrastre.clon) {
+      if (JSON.stringify(arrastre.originales) !== JSON.stringify(arrastre.vivo.puntos)) {
+        dibujosRef.current = [...dibujosRef.current, arrastre.vivo];
+        anadirRef.current(arrastre.vivo);
+        seleccionRef.current = arrastre.vivo.id;
+        setSeleccion(arrastre.vivo.id);
+      }
+      refrescar();
+      return;
+    }
     if (JSON.stringify(arrastre.originales) !== JSON.stringify(arrastre.vivo.puntos)) {
       dibujosRef.current = dibujosRef.current.map((dibujo) => (dibujo.id === arrastre.id ? arrastre.vivo : dibujo));
       actualizarRef.current(arrastre.id, { puntos: arrastre.vivo.puntos });
@@ -495,6 +695,15 @@ export function useDibujos({
     if (!coords) return;
     const impacto = capa.impactar(coords.x, coords.y, coords.ancho, coords.alto);
     if (!impacto) {
+      const indicador = indicadorEn.current(evento.clientX, evento.clientY);
+      if (indicador) {
+        cancelarColocacion();
+        cerrarBarra();
+        const siguiente: MenuContexto = { tipo: "indicador", ...indicador, x: evento.clientX, y: evento.clientY };
+        menuRef.current = siguiente;
+        setMenu(siguiente);
+        return;
+      }
       cerrarMenu();
       return;
     }
@@ -555,6 +764,18 @@ export function useDibujos({
       pegarRef.current();
       return;
     }
+    if (evento.key === "Enter" && !escribe && anclasRef.current.length > 0 && MULTIPUNTO.has(herramientaRef.current)) {
+      evento.preventDefault();
+      evento.stopPropagation();
+      terminarMultipunto();
+      return;
+    }
+    if (evento.key === "Escape" && menuRef.current) {
+      evento.preventDefault();
+      evento.stopPropagation();
+      cerrarMenu();
+      return;
+    }
     if (evento.key === "Escape" && colocacionRef.current) {
       evento.preventDefault();
       evento.stopPropagation();
@@ -611,6 +832,8 @@ export function useDibujos({
     anclasRef.current = [];
     cursorRef.current = null;
     arrastreRef.current = null;
+    trazoLibreRef.current = null;
+    zoomRef.current = null;
     refrescar();
   }, [herramienta]);
 
@@ -633,6 +856,13 @@ export function useDibujos({
       procesarSubida(evento);
       bloquear = false;
     };
+    // Pulsar fuera del gráfico (barra, lista de seguimiento…) cierra el menú contextual.
+    const alBajarFuera = (evento: PointerEvent) => {
+      const destino = evento.target as HTMLElement | null;
+      if (!menuRef.current || !destino || contenedor.contains(destino) || destino.closest("[data-popup]")) return;
+      cerrarMenu();
+    };
+    window.addEventListener("pointerdown", alBajarFuera, true);
     contenedor.addEventListener("pointerdown", alBajar, true);
     contenedor.addEventListener("mousedown", alRaton, true);
     window.addEventListener("pointermove", procesarMovimiento);
@@ -640,6 +870,7 @@ export function useDibujos({
     contenedor.addEventListener("contextmenu", procesarMenu, true);
     window.addEventListener("keydown", procesarTecla, true);
     return () => {
+      window.removeEventListener("pointerdown", alBajarFuera, true);
       contenedor.removeEventListener("pointerdown", alBajar, true);
       contenedor.removeEventListener("mousedown", alRaton, true);
       window.removeEventListener("pointermove", procesarMovimiento);
@@ -673,6 +904,12 @@ export function useDibujos({
     pegar: () => pegarRef.current(),
     puedePegar,
     duplicar: () => duplicarRef.current(),
+    editarTexto: (id: string) => {
+      const dibujo = dibujosRef.current.find((item) => item.id === id);
+      if (!dibujo || !esEditable(dibujo)) return;
+      const sitio = dibujo.tipo === "callout" ? dibujo.puntos[1] : dibujo.puntos[0];
+      if (sitio) abrirEditor(dibujo.tipo as EditorTexto["tipo"], sitio, dibujo.id, dibujo.texto ?? "");
+    },
     barra: barra && barra.id === seleccion && !colocando && !menu ? barra : null,
     cerrarBarra,
     colocando,
@@ -688,8 +925,15 @@ function construirPreview(tipo: HerramientaId, anclas: PuntoDibujo[], cursor: Pu
   return { id: "preview", tipo, puntos, estilo: { ...estiloInicial(tipo), opacidad: 80 }, bloqueado: false };
 }
 
+function esEditable(dibujo: Dibujo): boolean {
+  return dibujo.tipo === "text" || dibujo.tipo === "note" || dibujo.tipo === "callout";
+}
+
 function imantar(punto: PuntoDibujo, velas: Vela[], iman: Iman): PuntoDibujo {
   if (iman === "off" || velas.length === 0) return punto;
+  // En la zona vacía de la derecha (futuro) no hay velas a las que pegarse.
+  const ultima = velas[velas.length - 1];
+  if (ultima && punto.time > Number(ultima.time)) return punto;
   let mejor = velas[0];
   if (!mejor) return punto;
   let distancia = Number.POSITIVE_INFINITY;
@@ -716,14 +960,15 @@ function moverPunto(
   modo: Arrastre["modo"],
   velas: Vela[],
   iman: Iman,
+  continuo = false,
 ): PuntoDibujo {
   const proy = capa.proyectar(punto);
   if (!proy) return punto;
   const x = modo === "precio" ? proy.x : proy.x + dx;
   const y = modo === "tiempo" ? proy.y : proy.y + dy;
-  const leido = capa.leer(x, y);
+  const leido = capa.leer(x, y, continuo);
   if (!leido) return punto;
-  const ajustado = imantar(leido, velas, iman);
+  const ajustado = continuo ? leido : imantar(leido, velas, iman);
   if (modo === "precio") return { time: punto.time, price: ajustado.price };
   if (modo === "tiempo") return { time: ajustado.time, price: punto.price };
   return ajustado;

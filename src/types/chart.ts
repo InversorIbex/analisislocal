@@ -61,7 +61,54 @@ export type HerramientaId =
   | "abcd"
   | "xabcd"
   | "elliott"
-  | "head-shoulders";
+  | "head-shoulders"
+  // Pinceles
+  | "brush"
+  | "highlighter"
+  // Flechas
+  | "arrow-marker"
+  // Formas
+  | "rotated-rectangle"
+  | "path"
+  | "polyline"
+  | "arc"
+  | "curve"
+  | "double-curve"
+  // Líneas y canales
+  | "trend-angle"
+  | "flat-top-bottom"
+  | "disjoint-channel"
+  | "regression"
+  | "schiff-pitchfork"
+  | "modified-schiff"
+  // Gann y Fibonacci
+  | "fib-fan"
+  | "fib-circles"
+  | "fib-arcs"
+  | "gann-box"
+  // Patrones
+  | "cypher"
+  | "three-drives"
+  | "triangle-pattern"
+  | "elliott-correction"
+  | "elliott-triangle"
+  | "elliott-combo"
+  // Anotaciones e iconos
+  | "callout"
+  | "icon-heart"
+  | "icon-star"
+  | "icon-check"
+  | "icon-cross"
+  | "icon-thumb-up"
+  | "icon-thumb-down"
+  | "icon-fire"
+  | "icon-rocket"
+  | "icon-bell"
+  | "icon-warning"
+  | "icon-money"
+  | "icon-target"
+  // Zoom con rectángulo
+  | "zoom";
 
 export type FuentePrecio = "close" | "open" | "high" | "low" | "hl2" | "hlc3" | "ohlc4";
 

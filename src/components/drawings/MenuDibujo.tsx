@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { IconoCandado, IconoCheck, IconoCopiar, IconoPapelera } from "@/components/icons/Icons";
+import { estiloLinea, LINEAS, nombreIndicador, resumenIndicador } from "@/data/indicators";
 import type { BarraFlotante, EditorTexto, MenuContexto } from "@/components/chart/useDibujos";
 import { PaletaColores } from "@/components/ui/PaletaColores";
 import { nombreHerramienta } from "@/data/tools";
@@ -23,13 +24,16 @@ export function MenuDibujo({
   menu,
   onCerrar,
   onCopiar,
+  onEditarTexto,
 }: {
   menu: MenuContexto;
   onCerrar: () => void;
   onCopiar: () => void;
+  onEditarTexto: (id: string) => void;
 }) {
+  const alto = menu.tipo === "escala" ? 160 : menu.tipo === "indicador" ? 330 : 470;
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - 272));
-  const top = Math.max(8, Math.min(menu.y, window.innerHeight - (menu.tipo === "dibujo" ? 400 : 160)));
+  const top = Math.max(8, Math.min(menu.y, window.innerHeight - alto));
 
   return (
     <div
@@ -40,8 +44,10 @@ export function MenuDibujo({
     >
       {menu.tipo === "escala" ? (
         <MenuEscala onCerrar={onCerrar} />
+      ) : menu.tipo === "indicador" ? (
+        <MenuIndicador uid={menu.uid} linea={menu.linea} onCerrar={onCerrar} />
       ) : (
-        <MenuEstilo id={menu.id} onCerrar={onCerrar} onCopiar={onCopiar} />
+        <MenuEstilo id={menu.id} onCerrar={onCerrar} onCopiar={onCopiar} onEditarTexto={onEditarTexto} />
       )}
     </div>
   );
@@ -72,21 +78,141 @@ function MenuEscala({ onCerrar }: { onCerrar: () => void }) {
   );
 }
 
+/**
+ * Menú del botón derecho sobre la línea de un indicador (p. ej. una media
+ * móvil): color, grosor y trazo de esa línea, más configuración, ocultar y eliminar.
+ */
+function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; onCerrar: () => void }) {
+  const { estado, actualizarIndicador, quitarIndicador, abrirAjustes } = useChartSession();
+  const indicador = estado.indicadores.find((item) => item.uid === uid);
+  if (!indicador) return null;
+  const estilo = estiloLinea(indicador, linea);
+  const etiqueta = LINEAS[indicador.tipo]?.find((item) => item.id === linea)?.etiqueta;
+  const cambiar = (parcial: Partial<typeof estilo>) =>
+    actualizarIndicador(uid, { estilos: { ...indicador.estilos, [linea]: { ...estilo, ...parcial } } });
+
+  return (
+    <>
+      <p className="px-3 text-[13px] font-medium text-tv-text">
+        {nombreIndicador(indicador.tipo)} <span className="font-normal text-tv-muted tabular-nums">{resumenIndicador(indicador)}</span>
+      </p>
+      {etiqueta && (LINEAS[indicador.tipo]?.length ?? 0) > 1 ? (
+        <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{etiqueta}</p>
+      ) : (
+        <div className="h-1" />
+      )}
+      <div className="px-3 py-1">
+        <PaletaColores valor={estilo.color} onCambiar={(color) => cambiar({ color })} />
+      </div>
+      <Grosores valor={estilo.grosor} onCambiar={(grosor) => cambiar({ grosor })} />
+      <div className="mt-1 flex gap-1 px-3">
+        {TRAZOS.map((trazo) => (
+          <button
+            key={trazo.id}
+            type="button"
+            onClick={() => cambiar({ trazo: trazo.id })}
+            className={`flex-1 rounded px-1 py-1 text-[11px] ${
+              estilo.trazo === trazo.id ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover"
+            }`}
+          >
+            {trazo.etiqueta}
+          </button>
+        ))}
+      </div>
+      <div className="mx-3 my-2 h-px bg-tv-border" />
+      <OpcionMenu
+        onClick={() => {
+          abrirAjustes({ modo: "editar", uid });
+          onCerrar();
+        }}
+      >
+        Configuración…
+      </OpcionMenu>
+      <OpcionMenu
+        onClick={() => {
+          actualizarIndicador(uid, { oculto: true });
+          onCerrar();
+        }}
+      >
+        Ocultar
+      </OpcionMenu>
+      <OpcionMenu
+        peligro
+        onClick={() => {
+          quitarIndicador(uid);
+          onCerrar();
+        }}
+      >
+        Eliminar indicador
+      </OpcionMenu>
+    </>
+  );
+}
+
+function Grosores({ valor, onCambiar }: { valor: number; onCambiar: (grosor: number) => void }) {
+  return (
+    <div className="mt-1 flex gap-1 px-3">
+      {[1, 2, 3, 4].map((grosor) => (
+        <button
+          key={grosor}
+          type="button"
+          aria-label={`Grosor ${grosor}`}
+          title={`Grosor ${grosor}px`}
+          onClick={() => onCambiar(grosor)}
+          className={`flex h-7 flex-1 items-center justify-center rounded ${valor === grosor ? "bg-tv-hover" : "hover:bg-tv-hover"}`}
+        >
+          <span className="w-4 rounded-full bg-tv-text" style={{ height: grosor }} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function OpcionMenu({
+  onClick,
+  children,
+  atajo,
+  peligro = false,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  atajo?: string;
+  peligro?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`flex w-full items-center px-3 py-1.5 text-left text-[13px] hover:bg-tv-hover ${peligro ? "text-tv-down" : ""}`}
+      onClick={onClick}
+    >
+      <span className="flex-1">{children}</span>
+      {atajo ? <span className="text-[11px] text-tv-muted">{atajo}</span> : null}
+    </button>
+  );
+}
+
 function MenuEstilo({
   id,
   onCerrar,
   onCopiar,
+  onEditarTexto,
 }: {
   id: string;
   onCerrar: () => void;
   onCopiar: () => void;
+  onEditarTexto: (id: string) => void;
 }) {
-  const { estado, actualizarDibujo, eliminarDibujo } = useChartSession();
+  const { estado, actualizarDibujo, eliminarDibujo, cambiar } = useChartSession();
   const dibujo = estado.dibujos.find((item) => item.id === id);
   if (!dibujo) return null;
 
   const cambiarEstilo = (parcial: Partial<EstiloDibujo>) => {
     actualizarDibujo(dibujo.id, { estilo: { ...dibujo.estilo, ...parcial } });
+  };
+  const reordenar = (hacia: "frente" | "fondo") => {
+    const resto = estado.dibujos.filter((item) => item.id !== dibujo.id);
+    cambiar({ dibujos: hacia === "frente" ? [...resto, dibujo] : [dibujo, ...resto] });
+    onCerrar();
   };
 
   return (
@@ -95,21 +221,7 @@ function MenuEstilo({
       <div className="px-3 py-1">
         <PaletaColores valor={dibujo.estilo.color} onCambiar={(color) => cambiarEstilo({ color })} />
       </div>
-      <div className="mt-1 flex gap-1 px-3">
-        {[1, 2, 3, 4].map((grosor) => (
-          <button
-            key={grosor}
-            type="button"
-            aria-label={`Grosor ${grosor}`}
-            onClick={() => cambiarEstilo({ grosor })}
-            className={`flex h-7 flex-1 items-center justify-center rounded ${
-              dibujo.estilo.grosor === grosor ? "bg-tv-hover" : "hover:bg-tv-hover"
-            }`}
-          >
-            <span className="w-4 rounded-full bg-tv-text" style={{ height: grosor }} />
-          </button>
-        ))}
-      </div>
+      <Grosores valor={dibujo.estilo.grosor} onCambiar={(grosor) => cambiarEstilo({ grosor })} />
       <div className="mt-1 flex gap-1 px-3">
         {TRAZOS.map((trazo) => (
           <button
@@ -136,33 +248,48 @@ function MenuEstilo({
         />
       </label>
       <div className="mx-3 my-2 h-px bg-tv-border" />
-      <button
-        type="button"
-        className="block w-full px-3 py-1.5 text-left text-[13px] hover:bg-tv-hover"
+      {dibujo.tipo === "text" || dibujo.tipo === "note" || dibujo.tipo === "callout" ? (
+        <OpcionMenu
+          onClick={() => {
+            onEditarTexto(dibujo.id);
+            onCerrar();
+          }}
+        >
+          Editar texto
+        </OpcionMenu>
+      ) : null}
+      <OpcionMenu
+        atajo="Ctrl + arrastrar"
         onClick={() => {
           onCopiar();
           onCerrar();
         }}
       >
-        Copiar y mover
-      </button>
-      <button
-        type="button"
-        className="block w-full px-3 py-1.5 text-left text-[13px] hover:bg-tv-hover"
-        onClick={() => actualizarDibujo(dibujo.id, { bloqueado: !dibujo.bloqueado })}
+        Copiar
+      </OpcionMenu>
+      <OpcionMenu onClick={() => reordenar("frente")}>Traer al frente</OpcionMenu>
+      <OpcionMenu onClick={() => reordenar("fondo")}>Enviar al fondo</OpcionMenu>
+      <OpcionMenu
+        onClick={() => {
+          actualizarDibujo(dibujo.id, { oculto: true });
+          onCerrar();
+        }}
       >
+        Ocultar
+      </OpcionMenu>
+      <OpcionMenu onClick={() => actualizarDibujo(dibujo.id, { bloqueado: !dibujo.bloqueado })}>
         {dibujo.bloqueado ? "Desbloquear" : "Bloquear"}
-      </button>
-      <button
-        type="button"
-        className="block w-full px-3 py-1.5 text-left text-[13px] text-tv-down hover:bg-tv-hover"
+      </OpcionMenu>
+      <OpcionMenu
+        peligro
+        atajo="Supr"
         onClick={() => {
           eliminarDibujo(dibujo.id);
           onCerrar();
         }}
       >
         Eliminar
-      </button>
+      </OpcionMenu>
     </>
   );
 }
@@ -184,7 +311,7 @@ export function EditorAnotacion({
     onChange: (evento: { target: { value: string } }) => onValor(evento.target.value),
     onKeyDown: (evento: { key: string; preventDefault: () => void; stopPropagation: () => void }) => {
       evento.stopPropagation();
-      if (evento.key === "Enter" && editor.tipo === "text") {
+      if (evento.key === "Enter" && editor.tipo !== "note") {
         evento.preventDefault();
         onConfirmar();
       }
@@ -280,7 +407,7 @@ export function BarraDibujo({
         <span className="w-5 rounded-full bg-tv-text" style={{ height: dibujo.estilo.grosor }} />
       </BotonBarra>
       <Divisor />
-      <BotonBarra nombre="Copiar: la copia sigue al ratón, haz clic para soltarla" onClick={onCopiar} texto="Copiar">
+      <BotonBarra nombre="Copiar: la copia sigue al ratón; arrástrala con el botón pulsado y suéltala donde quieras" onClick={onCopiar} texto="Copiar">
         <IconoCopiar size={16} />
       </BotonBarra>
       <BotonBarra

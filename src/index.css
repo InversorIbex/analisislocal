@@ -86,13 +86,18 @@ textarea {
   cursor: default !important;
 }
 
+/* Sobre un dibujo o la línea de un indicador: flecha normal; sobre un asa: mano. */
 .cursor-seleccion[data-sobre-dibujo="1"],
-.cursor-seleccion[data-sobre-dibujo="1"] canvas {
-  cursor: move !important;
-}
-
+.cursor-seleccion[data-sobre-dibujo="1"] canvas,
 .cursor-cruz[data-sobre-dibujo="1"],
 .cursor-cruz[data-sobre-dibujo="1"] canvas {
+  cursor: default !important;
+}
+
+.cursor-seleccion[data-sobre-dibujo="asa"],
+.cursor-seleccion[data-sobre-dibujo="asa"] canvas,
+.cursor-cruz[data-sobre-dibujo="asa"],
+.cursor-cruz[data-sobre-dibujo="asa"] canvas {
   cursor: pointer !important;
 }
 
@@ -105,4 +110,9 @@ textarea {
 .cursor-texto,
 .cursor-texto canvas {
   cursor: text !important;
+}
+
+.cursor-lupa,
+.cursor-lupa canvas {
+  cursor: zoom-in !important;
 }

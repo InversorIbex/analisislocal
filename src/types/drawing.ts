@@ -21,6 +21,8 @@ export interface Dibujo {
   texto?: string;
   estilo: EstiloDibujo;
   bloqueado: boolean;
+  /** Polilínea cerrada (se terminó pulsando sobre su primer punto). */
+  cerrado?: boolean;
   /** Oculto desde el árbol de objetos (sigue guardado, pero no se pinta). */
   oculto?: boolean;
 }

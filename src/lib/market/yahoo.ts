@@ -184,3 +184,36 @@ function agrupar(velas: Vela[], horas: number): Vela[] {
   }
   return [...grupos.values()];
 }
+
+export interface Cotizacion {
+  ticker: string;
+  precio: number;
+  cambio: number;
+  cambioPct: number;
+}
+
+/**
+ * Último precio y variación del día, con una petición pequeña (5 velas diarias).
+ * La variación es respecto al cierre de la sesión anterior.
+ */
+export async function cargarCotizacion(ticker: string, signal?: AbortSignal): Promise<Cotizacion> {
+  const ruta = `/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=5d&includePrePost=false`;
+  const respuesta = await pedirYahoo("mercado", ruta, signal);
+  if (!respuesta.ok) throw new Error(`Sin cotización para ${ticker}.`);
+  const json = (await respuesta.json()) as {
+    chart?: {
+      result?: {
+        meta?: { regularMarketPrice?: number };
+        indicators?: { quote?: { close?: (number | null)[] }[] };
+      }[];
+    };
+  };
+  const resultado = json.chart?.result?.[0];
+  const cierres = (resultado?.indicators?.quote?.[0]?.close ?? []).filter((valor): valor is number => valor != null);
+  const ultimo = cierres[cierres.length - 1];
+  const precio = resultado?.meta?.regularMarketPrice ?? ultimo;
+  const anterior = cierres[cierres.length - 2];
+  if (precio === undefined) throw new Error(`Sin cotización para ${ticker}.`);
+  const cambio = anterior === undefined ? 0 : precio - anterior;
+  return { ticker, precio, cambio, cambioPct: anterior ? (cambio / anterior) * 100 : 0 };
+}

@@ -304,11 +304,287 @@ export function IconoHerramienta({ id, size = 18 }: { id: HerramientaId; size?: 
           <path d="M5 15h14" strokeDasharray="2 2" />
         </Trazo>
       );
+    case "brush":
+      return (
+        <Trazo size={size}>
+          <path d="M20 4 10.5 13.5" />
+          <path d="M10.5 13.5c-2-.6-4 .6-4.5 2.6-.3 1.3-1 2.4-2.5 2.9 2.6 1.3 6.8 1 7.8-1.6.5-1.3.2-2.8-.8-3.9Z" />
+        </Trazo>
+      );
+    case "highlighter":
+      return (
+        <Trazo size={size}>
+          <path d="m14.5 4.5 5 5L11 18l-5-5Z" />
+          <path d="M6 13 3.5 18.5h4L11 18" />
+          <path d="M3 21h18" />
+        </Trazo>
+      );
+    case "arrow-marker":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M4.5 18.2 14 8.7l-2.3-2.3H19v7.3l-2.3-2.3-9.5 9.5Z" />
+        </svg>
+      );
+    case "rotated-rectangle":
+      return (
+        <Trazo size={size}>
+          <path d="m12 3 9 9-9 9-9-9Z" />
+        </Trazo>
+      );
+    case "path":
+      return (
+        <Trazo size={size}>
+          <path d="M3 18 8 9l5 6 6-10" />
+          <path d="M15 5h4v4" />
+        </Trazo>
+      );
+    case "polyline":
+      return (
+        <Trazo size={size}>
+          <path d="M4 17 7 6l7 3 6-3-2 12Z" />
+          <circle cx="4" cy="17" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="7" cy="6" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="14" cy="9" r="1.2" fill="currentColor" stroke="none" />
+        </Trazo>
+      );
+    case "arc":
+      return (
+        <Trazo size={size}>
+          <path d="M3 18C5 7 19 7 21 18" />
+          <path d="M3 18h18" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "curve":
+      return (
+        <Trazo size={size}>
+          <path d="M3 18C6 4 15 4 21 12" />
+        </Trazo>
+      );
+    case "double-curve":
+      return (
+        <Trazo size={size}>
+          <path d="M3 16C6 4 10 4 12 12s6 8 9-4" />
+        </Trazo>
+      );
+    case "trend-angle":
+      return (
+        <Trazo size={size}>
+          <path d="M4 19 19 6" />
+          <path d="M4 19h16" />
+          <path d="M11 19a7 7 0 0 0-1.8-4.7" />
+        </Trazo>
+      );
+    case "flat-top-bottom":
+      return (
+        <Trazo size={size}>
+          <path d="M3 6h18" />
+          <path d="M3 18 21 10" />
+        </Trazo>
+      );
+    case "disjoint-channel":
+      return (
+        <Trazo size={size}>
+          <path d="M3 8 21 4" />
+          <path d="M3 14 21 20" />
+        </Trazo>
+      );
+    case "regression":
+      return (
+        <Trazo size={size}>
+          <path d="M3 15 21 7" />
+          <path d="M3 10 21 2" strokeDasharray="2 2" />
+          <path d="M3 21 21 13" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "schiff-pitchfork":
+    case "modified-schiff":
+      return (
+        <Trazo size={size}>
+          <path d="M3 15h4" strokeDasharray="2 2" />
+          <path d="M7 15 21 9" />
+          <path d="M9 7 21 3" />
+          <path d="M9 21 21 15" />
+          <path d="M9 7v14" />
+        </Trazo>
+      );
+    case "fib-fan":
+      return (
+        <Trazo size={size}>
+          <path d="M3 20 21 4" />
+          <path d="M3 20 21 10" />
+          <path d="M3 20 21 16" />
+          <path d="M3 20h18" />
+        </Trazo>
+      );
+    case "fib-circles":
+      return (
+        <Trazo size={size}>
+          <circle cx="12" cy="12" r="3" />
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="9" />
+        </Trazo>
+      );
+    case "fib-arcs":
+      return (
+        <Trazo size={size}>
+          <path d="M6 20a6 6 0 0 1 12 0" />
+          <path d="M2 20a10 10 0 0 1 20 0" />
+          <path d="M12 20 18 9" />
+        </Trazo>
+      );
+    case "gann-box":
+      return (
+        <Trazo size={size}>
+          <rect x="3.5" y="3.5" width="17" height="17" rx="1" />
+          <path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17" strokeDasharray="1.5 1.5" />
+        </Trazo>
+      );
+    case "cypher":
+      return (
+        <Trazo size={size}>
+          <path d="M3 18 8 6l3 7 5-9 5 14" />
+          <path d="M3 18 11 13" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "three-drives":
+      return (
+        <Trazo size={size}>
+          <path d="M2 20 6 13l2 3 4-8 2 3 5-8" />
+        </Trazo>
+      );
+    case "triangle-pattern":
+      return (
+        <Trazo size={size}>
+          <path d="M3 5 8 18l5-10 4 7 4-4" />
+          <path d="M3 5l18 6M8 18l13-7" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "elliott-correction":
+      return (
+        <Trazo size={size}>
+          <path d="M3 5 9 15l4-5 8 10" />
+        </Trazo>
+      );
+    case "elliott-triangle":
+      return (
+        <Trazo size={size}>
+          <path d="M2 4 6 19l3-12 3 9 3-6 3 4 4-2" />
+        </Trazo>
+      );
+    case "elliott-combo":
+      return (
+        <Trazo size={size}>
+          <path d="M3 5 9 14l4-4 8 9" />
+          <path d="M9 14h4" strokeDasharray="2 2" />
+        </Trazo>
+      );
+    case "callout":
+      return (
+        <Trazo size={size}>
+          <path d="M4 4h16v11H11l-5 5v-5H4Z" />
+          <path d="M8 8.5h8M8 11.5h5" />
+        </Trazo>
+      );
+    case "zoom":
+      return (
+        <Trazo size={size}>
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.5 15.5 5 5" />
+          <path d="M10.5 7.5v6M7.5 10.5h6" />
+        </Trazo>
+      );
+    case "icon-heart":
+      return (
+        <Trazo size={size}>
+          <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z" />
+        </Trazo>
+      );
+    case "icon-star":
+      return (
+        <Trazo size={size}>
+          <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8Z" />
+        </Trazo>
+      );
+    case "icon-check":
+      return (
+        <Trazo size={size}>
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </Trazo>
+      );
+    case "icon-cross":
+      return (
+        <Trazo size={size}>
+          <path d="M6 6l12 12M18 6 6 18" />
+        </Trazo>
+      );
+    case "icon-thumb-up":
+    case "icon-thumb-down":
+      return (
+        <Trazo size={size}>
+          <g transform={id === "icon-thumb-down" ? "rotate(180 12 12)" : undefined}>
+            <path d="M7 11v9H4v-9Z" />
+            <path d="M7 11l4-7c1.5 0 2.5 1 2.2 2.6L12.6 10H19a1.6 1.6 0 0 1 1.6 1.9l-1.3 6.6A2 2 0 0 1 17.3 20H7" />
+          </g>
+        </Trazo>
+      );
+    case "icon-fire":
+      return (
+        <Trazo size={size}>
+          <path d="M12 21c-3.9 0-6.5-2.6-6.5-6 0-4 3.5-5.5 3.5-10 3 1.5 4.5 4 4.5 6.5 1-.7 1.6-1.8 1.8-3 2 1.6 3.2 4 3.2 6.5 0 3.4-2.6 6-6.5 6Z" />
+        </Trazo>
+      );
+    case "icon-rocket":
+      return (
+        <Trazo size={size}>
+          <path d="M14 4c3 0 6 3 6 6l-8 8-6-6Z" />
+          <path d="M8 12H4l3-3h4M12 16v4l3-3v-4" />
+          <circle cx="15" cy="9" r="1.5" />
+        </Trazo>
+      );
+    case "icon-bell":
+      return (
+        <Trazo size={size}>
+          <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" />
+          <path d="M10 20.5a2 2 0 0 0 4 0" />
+        </Trazo>
+      );
+    case "icon-warning":
+      return (
+        <Trazo size={size}>
+          <path d="M12 3.5 21.5 20h-19Z" />
+          <path d="M12 9.5v5M12 17.5v.01" />
+        </Trazo>
+      );
+    case "icon-money":
+      return (
+        <Trazo size={size}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M14.8 9c-.5-1-1.5-1.5-2.8-1.5-1.6 0-2.8.8-2.8 2.1 0 3 5.8 1.6 5.8 4.6 0 1.3-1.3 2.3-3 2.3-1.4 0-2.5-.6-3-1.6M12 6v1.5M12 16.5V18" />
+        </Trazo>
+      );
+    case "icon-target":
+      return (
+        <Trazo size={size}>
+          <circle cx="12" cy="12" r="8.5" />
+          <circle cx="12" cy="12" r="5" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        </Trazo>
+      );
     default: {
       const nunca: never = id;
       return nunca;
     }
   }
+}
+
+/** Regla de la parte baja de la barra de dibujo (herramienta «Medir»). */
+export function IconoRegla({ size = 18 }: { size?: number }) {
+  return (
+    <Trazo size={size}>
+      <path d="m3.5 15.5 12-12 5 5-12 12Z" />
+      <path d="m7 12 2 2M9.5 9.5l1.5 1.5M12 7l2 2M14.5 4.5 16 6" />
+    </Trazo>
+  );
 }
 
 export function IconoTipo({ id, size = 18 }: { id: TipoGraficoId; size?: number }) {

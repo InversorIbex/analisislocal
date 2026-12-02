@@ -130,12 +130,11 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       const temporalidad = parcial.temporalidad ?? actual.temporalidad;
       if (ticker !== actual.ticker || temporalidad !== actual.temporalidad) {
         guardarDibujos(claveDibujos(actual.ticker, actual.temporalidad), actual.dibujos);
-        guardarIndicadores(actual.ticker, actual.indicadores);
+        // Los dibujos son de cada gráfico; los indicadores se quedan al cambiar de símbolo.
         commit({
           ...actual,
           ...parcial,
           dibujos: cargarDibujos(claveDibujos(ticker, temporalidad)),
-          indicadores: ticker !== actual.ticker ? cargarIndicadores(ticker) : actual.indicadores,
         });
         return;
       }
@@ -283,7 +282,7 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     guardarDibujos(claveDibujos(estado.ticker, estado.temporalidad), estado.dibujos);
-    guardarIndicadores(estado.ticker, estado.indicadores);
+    guardarIndicadores(estado.indicadores);
     guardarSesion(estado);
   }, [estado]);
 

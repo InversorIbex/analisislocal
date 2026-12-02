@@ -59,10 +59,12 @@ export function guardarDibujos(clave: string, dibujos: Dibujo[]): void {
 }
 
 // ── Indicadores ────────────────────────────────────────────────────────────
-// Se guardan por símbolo (no por temporalidad): si pones una SMA 50 en AAPL,
-// la verás en AAPL tanto en diario como en 1H, igual que en TradingView.
+// Se guardan una sola vez para todos los símbolos: si pones una SMA 50 la
+// sigues viendo al cambiar de AAPL a MSFT, en cualquier temporalidad.
+// (La versión anterior los guardaba por símbolo; se migran al arrancar.)
 
 const CLAVE_INDICADORES = "vistalocal.indicadores.v1";
+const CLAVE_INDICADORES_GLOBALES = "vistalocal.indicadores.v2";
 
 function normalizarIndicador(valor: unknown): IndicadorActivo | null {
   if (!valor || typeof valor !== "object") return null;
@@ -132,15 +134,29 @@ function leerIndicadores(): Record<string, IndicadorActivo[]> {
   }
 }
 
-export function cargarIndicadores(ticker: string): IndicadorActivo[] {
-  return leerIndicadores()[ticker] ?? [];
+/**
+ * Indicadores del usuario, comunes a todos los símbolos. Si aún no hay lista
+ * común, se toma la que tenía el símbolo `migrarDesde` (o el que más tenga).
+ */
+export function cargarIndicadores(migrarDesde?: string): IndicadorActivo[] {
+  try {
+    const crudo = localStorage.getItem(CLAVE_INDICADORES_GLOBALES);
+    if (crudo !== null) {
+      const lista = JSON.parse(crudo) as unknown;
+      if (!Array.isArray(lista)) return [];
+      return lista.map(normalizarIndicador).filter((item): item is IndicadorActivo => item !== null);
+    }
+  } catch {
+    return [];
+  }
+  const antiguos = leerIndicadores();
+  const delSimbolo = migrarDesde ? antiguos[migrarDesde] : undefined;
+  if (delSimbolo && delSimbolo.length > 0) return delSimbolo;
+  return Object.values(antiguos).reduce<IndicadorActivo[]>((mayor, lista) => (lista.length > mayor.length ? lista : mayor), []);
 }
 
-export function guardarIndicadores(ticker: string, indicadores: IndicadorActivo[]): void {
-  const mapa = leerIndicadores();
-  if (indicadores.length === 0) delete mapa[ticker];
-  else mapa[ticker] = indicadores;
-  localStorage.setItem(CLAVE_INDICADORES, JSON.stringify(mapa));
+export function guardarIndicadores(indicadores: IndicadorActivo[]): void {
+  localStorage.setItem(CLAVE_INDICADORES_GLOBALES, JSON.stringify(indicadores));
 }
 
 // ── Vista de cada gráfico (zoom y posición) ───────────────────────────────

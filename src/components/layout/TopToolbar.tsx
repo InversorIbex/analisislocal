@@ -6,6 +6,7 @@ import {
   IconoCerrar,
   IconoDeshacer,
   IconoEngranaje,
+  IconoEstrella,
   IconoIndicadores,
   IconoMas,
   IconoPantalla,
@@ -20,6 +21,7 @@ import { alternarTema, fijarFondo, FONDOS_PASTEL, useFondo, useTema } from "@/st
 import { useCerrarAlExterior } from "@/lib/ui/useCerrarAlExterior";
 import { alternarPantallaCompleta } from "@/lib/tauri/commands";
 import { useChartSession } from "@/state/chartSession";
+import { anadirASeguimiento, quitarDeSeguimiento, useSeguimiento } from "@/state/seguimiento";
 import {
   COLORES_COMPARACION,
   ESCALAS,
@@ -44,6 +46,8 @@ export function TopToolbar() {
   const [consultaComparar, setConsultaComparar] = useState("");
   const tema = useTema();
   const fondo = useFondo();
+  const seguidos = useSeguimiento();
+  const seguido = seguidos.includes(estado.ticker);
   const { resultados: sugerenciasBusqueda } = useBusquedaSimbolos(consultaComparar);
   const sugerencias = sugerenciasBusqueda.slice(0, 16);
 
@@ -86,7 +90,9 @@ export function TopToolbar() {
           }}
           className="flex h-7 max-w-[220px] items-center gap-2 rounded px-2 hover:bg-tv-hover"
         >
-          <LogoSimbolo ticker={estado.ticker} />
+          <span className="relative -top-[2px] flex">
+            <LogoSimbolo ticker={estado.ticker} tam={20} />
+          </span>
           <span className="truncate text-[15px] font-semibold tracking-wide">{estado.ticker}</span>
           <span className="text-tv-muted">
             <IconoChevron size={12} />
@@ -103,6 +109,16 @@ export function TopToolbar() {
           />
         )}
       </div>
+
+      <button
+        type="button"
+        aria-label={seguido ? "Quitar de la lista de seguimiento" : "Añadir a la lista de seguimiento"}
+        title={seguido ? "Quitar de la lista de seguimiento" : "Añadir a la lista de seguimiento"}
+        className={`${boton} px-1.5 ${seguido ? "text-[#f7c948] hover:text-[#f7c948]" : ""}`}
+        onClick={() => (seguido ? quitarDeSeguimiento(estado.ticker) : anadirASeguimiento(estado.ticker))}
+      >
+        <IconoEstrella size={16} llena={seguido} />
+      </button>
 
       <div className="relative" ref={compararRef}>
         <button type="button" aria-label="Comparar" title="Comparar" className={boton} onClick={() => abrir("comparar")}>

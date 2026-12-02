@@ -68,6 +68,13 @@ export function actualizarIndicadores(
   }
 }
 
+/** Qué indicador y qué línea pinta cada serie (para el menú del botón derecho). */
+const META = new WeakMap<ISeriesApi<SeriesType>, { uid: string; linea: string }>();
+
+export function metaSerie(serie: ISeriesApi<SeriesType>): { uid: string; linea: string } | undefined {
+  return META.get(serie);
+}
+
 export function montarIndicadores(
   grafico: IChartApi,
   velas: Vela[],
@@ -180,7 +187,11 @@ function seriesDe(
   const anadir = (serie: ISeriesApi<SeriesType> | null) => {
     if (serie) creadas.push(serie);
   };
-  const trazar = (valores: readonly (number | null)[], id: string) => linea(grafico, velas, valores, e(id), pane);
+  const trazar = (valores: readonly (number | null)[], id: string) => {
+    const serie = linea(grafico, velas, valores, e(id), pane);
+    if (serie) META.set(serie, { uid: indicador.uid, linea: id });
+    return serie;
+  };
   /** Oscilador con escala fija y líneas de nivel (RSI, estocástico, CCI). */
   const conNiveles = (serie: ISeriesApi<SeriesType> | null, valores: number[], rango?: [number, number]) => {
     if (!serie) return;
