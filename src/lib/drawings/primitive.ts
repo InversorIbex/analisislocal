@@ -20,16 +20,13 @@ import {
   extremoRayo,
   HORQUILLAS,
   lineasHorquilla,
-  NIVELES_CIRCULOS,
-  NIVELES_GANN,
   PATRONES,
   puntosCurva,
   puntosCurvaDoble,
   rayosAbanicoFib,
   rayosGann,
   regresion,
-  NIVELES_EXTENSION,
-  NIVELES_RETROCESO,
+  nivelesDe,
   nivelesPosicion,
   precioExtension,
   precioRetroceso,
@@ -70,6 +67,43 @@ interface Entorno {
 }
 
 const FUENTE = "12px Trebuchet MS, Roboto, sans-serif";
+const fuente = (px: number) => `${px}px Trebuchet MS, Roboto, sans-serif`;
+
+/** Relleno elegido en «Propiedades» del dibujo que se está pintando (o el automático). */
+let rellenoActual: Dibujo["relleno"];
+
+/** Prepara el relleno de una forma: el color/opacidad del usuario o el color del borde muy suave. */
+function aplicarRelleno(ctx: CanvasRenderingContext2D, suave: number): void {
+  if (!rellenoActual) {
+    ctx.globalAlpha *= suave;
+    return;
+  }
+  ctx.fillStyle = rellenoActual.color;
+  ctx.globalAlpha *= Math.max(0, Math.min(100, rellenoActual.opacidad)) / 100;
+}
+
+/** Extremos de una línea prolongada a izquierda y/o derecha hasta el borde del gráfico. */
+function extremosExtendidos(dibujo: Dibujo, a: XY, b: XY, ancho: number, alto: number): [XY, XY] {
+  const [p, q] = a.x <= b.x ? [a, b] : [b, a];
+  const inicio = dibujo.extenderIzquierda ? extremoRayo(q, p, ancho, alto) : p;
+  const fin = dibujo.extenderDerecha ? extremoRayo(p, q, ancho, alto) : q;
+  return [inicio, fin];
+}
+
+/** Etiquetas de precio en los extremos y globo de estadísticas, si se pidieron en «Propiedades». */
+function extrasLinea(ctx: CanvasRenderingContext2D, dibujo: Dibujo, a: XY, b: XY, barras: Entorno["barras"]): void {
+  const [p0, p1] = dibujo.puntos;
+  if (!p0 || !p1) return;
+  if (dibujo.mostrarPrecios) {
+    globo(ctx, formatoPrecio.format(p0.price), a.x, a.y + (a.y <= b.y ? -16 : 16), dibujo.estilo.color);
+    globo(ctx, formatoPrecio.format(p1.price), b.x, b.y + (b.y < a.y ? -16 : 16), dibujo.estilo.color);
+  }
+  if (dibujo.mostrarInfo) {
+    const angulo = (Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI;
+    const texto = `${textoMedida(p0, p1, barras)} · ${angulo.toLocaleString("es-ES", { maximumFractionDigits: 1 })}°`;
+    globo(ctx, texto, (a.x + b.x) / 2, (a.y + b.y) / 2 + 18, dibujo.estilo.color);
+  }
+}
 
 export class CapaDibujos implements ISeriesPrimitive<Time> {
   private grafico: IChartApiBase<Time> | null = null;
@@ -259,6 +293,7 @@ function preparar(ctx: CanvasRenderingContext2D, estilo: EstiloDibujo): void {
 function pintarForma(ctx: CanvasRenderingContext2D, dibujo: Dibujo, entorno: Entorno): void {
   const { proyectar, ancho, alto, barras } = entorno;
   const puntos = dibujo.puntos;
+  rellenoActual = dibujo.relleno;
   const a = puntos[0] ? proyectar(puntos[0]) : null;
   const b = puntos[1] ? proyectar(puntos[1]) : null;
   const c = puntos[2] ? proyectar(puntos[2]) : null;
@@ -278,8 +313,12 @@ function pintarForma(ctx: CanvasRenderingContext2D, dibujo: Dibujo, entorno: Ent
       marca(ctx, a, dibujo.estilo.color);
       return;
     }
-    const fin = dibujo.tipo === "ray" ? extremoRayo(a, b, ancho, alto) : b;
-    trazo(ctx, a, fin);
+    if (dibujo.tipo === "ray") trazo(ctx, a, extremoRayo(a, b, ancho, alto));
+    else {
+      const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
+      trazo(ctx, inicio, fin);
+    }
+    extrasLinea(ctx, dibujo, a, b, barras);
     return;
   }
   if (dibujo.tipo === "channel") {
@@ -291,14 +330,23 @@ function pintarForma(ctx: CanvasRenderingContext2D, dibujo: Dibujo, entorno: Ent
     return;
   }
   if (dibujo.tipo === "rectangle" && b) {
-    pintarCaja(ctx, a, b, true);
+    pintarCaja(
+      ctx,
+      { x: dibujo.extenderIzquierda ? 0 : Math.min(a.x, b.x), y: a.y },
+      { x: dibujo.extenderDerecha ? ancho : Math.max(a.x, b.x), y: b.y },
+      true,
+    );
+    if (dibujo.mostrarPrecios && puntos[0] && puntos[1]) {
+      etiqueta(ctx, formatoPrecio.format(puntos[0].price), ancho - 4, a.y, dibujo.estilo.color);
+      etiqueta(ctx, formatoPrecio.format(puntos[1].price), ancho - 4, b.y, dibujo.estilo.color);
+    }
     return;
   }
   if (dibujo.tipo === "ellipse" && b) {
     const rx = Math.max(1, Math.abs(b.x - a.x) / 2);
     const ry = Math.max(1, Math.abs(b.y - a.y) / 2);
     ctx.save();
-    ctx.globalAlpha *= 0.12;
+    aplicarRelleno(ctx, 0.12);
     ctx.beginPath();
     ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -318,7 +366,7 @@ function pintarForma(ctx: CanvasRenderingContext2D, dibujo: Dibujo, entorno: Ent
       return;
     }
     ctx.save();
-    ctx.globalAlpha *= 0.12;
+    aplicarRelleno(ctx, 0.12);
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -371,8 +419,10 @@ function pintarNuevo(
   if (dibujo.tipo === "info-line") {
     if (!b || !puntos[0] || !puntos[1]) marca(ctx, a, dibujo.estilo.color);
     else {
-      trazo(ctx, a, b);
+      const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
+      trazo(ctx, inicio, fin);
       globo(ctx, textoMedida(puntos[0], puntos[1], barras), (a.x + b.x) / 2, (a.y + b.y) / 2, dibujo.estilo.color);
+      if (dibujo.mostrarPrecios) extrasLinea(ctx, { ...dibujo, mostrarInfo: false }, a, b, barras);
     }
     return true;
   }
@@ -424,7 +474,7 @@ function pintarNuevo(
     else {
       const radio = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
       ctx.save();
-      ctx.globalAlpha *= 0.12;
+      aplicarRelleno(ctx, 0.12);
       ctx.beginPath();
       ctx.arc(a.x, a.y, radio, 0, Math.PI * 2);
       ctx.fill();
@@ -541,7 +591,7 @@ function pintarPatron(
           ]
         : [];
   ctx.save();
-  ctx.globalAlpha *= 0.12;
+  aplicarRelleno(ctx, 0.12);
   for (const [i, j, k] of triangulos) {
     const p = pts[i];
     const q = pts[j];
@@ -646,12 +696,15 @@ function pintarCanalFib(
     return;
   }
   const desplazamiento = guia.price - medio.price;
-  for (const ratio of NIVELES_RETROCESO) {
+  for (const { valor: ratio, color } of nivelesDe(dibujo)) {
     const p1 = proyectar({ time: origen.time, price: origen.price + desplazamiento * ratio });
     const p2 = proyectar({ time: medio.time, price: medio.price + desplazamiento * ratio });
     if (!p1 || !p2) continue;
+    ctx.save();
+    if (color) ctx.strokeStyle = color;
     trazo(ctx, p1, p2);
-    etiqueta(ctx, `${(ratio * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })}%`, ancho - 4, p2.y, dibujo.estilo.color);
+    ctx.restore();
+    etiqueta(ctx, `${(ratio * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })}%`, ancho - 4, p2.y, color ?? dibujo.estilo.color);
   }
 }
 
@@ -720,7 +773,7 @@ function pintarCanal(
     return;
   }
   ctx.save();
-  ctx.globalAlpha *= 0.14;
+  aplicarRelleno(ctx, 0.14);
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
   ctx.lineTo(b.x, b.y);
@@ -758,18 +811,22 @@ function pintarFibonacci(
   if (c) trazo(ctx, b, c);
   ctx.restore();
   if (dibujo.tipo === "fib-extension" && !tercero) return;
-  const niveles = dibujo.tipo === "fib-extension" ? NIVELES_EXTENSION : NIVELES_RETROCESO;
-  const x1 = Math.min(a.x, b.x);
-  for (const ratio of niveles) {
+  // Por defecto los niveles se prolongan a la derecha; en «Propiedades» se puede cambiar.
+  const x1 = dibujo.extenderIzquierda ? 0 : Math.min(a.x, b.x);
+  const x2 = dibujo.extenderDerecha === false ? Math.max(a.x, b.x) : ancho;
+  for (const { valor: ratio, color } of nivelesDe(dibujo)) {
     const precio =
       dibujo.tipo === "fib-extension" && tercero
         ? precioExtension(origen.price, destino.price, tercero.price, ratio)
         : precioRetroceso(origen.price, destino.price, ratio);
     const proy = proyectar({ time: origen.time, price: precio });
     if (!proy) continue;
-    trazo(ctx, { x: x1, y: proy.y }, { x: ancho, y: proy.y });
+    ctx.save();
+    if (color) ctx.strokeStyle = color;
+    trazo(ctx, { x: x1, y: proy.y }, { x: x2, y: proy.y });
+    ctx.restore();
     const texto = `${(ratio * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })}%  ${formatoPrecio.format(precio)}`;
-    etiqueta(ctx, texto, ancho - 4, proy.y, dibujo.estilo.color);
+    etiqueta(ctx, texto, x2 - 4, proy.y, color ?? dibujo.estilo.color);
   }
 }
 
@@ -825,23 +882,25 @@ function pintarTexto(ctx: CanvasRenderingContext2D, dibujo: Dibujo, a: XY): void
     marca(ctx, a, dibujo.estilo.color);
     return;
   }
+  const tam = dibujo.tamTexto ?? 12;
+  const escala = tam / 12;
   ctx.save();
-  ctx.font = FUENTE;
+  ctx.font = fuente(tam);
   ctx.textAlign = "left";
   ctx.textBaseline = "bottom";
   ctx.setLineDash([]);
   if (dibujo.tipo === "note") {
     const ancho = Math.max(88, ctx.measureText(texto).width + 16);
-    ctx.fillStyle = "#1e222d";
-    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = dibujo.relleno?.color ?? "#1e222d";
+    ctx.globalAlpha = dibujo.relleno ? dibujo.relleno.opacidad / 100 : 0.94;
     ctx.beginPath();
-    ctx.roundRect(a.x, a.y - 26, ancho, 30, 4);
+    ctx.roundRect(a.x, a.y - 26 * escala, ancho, 30 * escala, 4);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = dibujo.estilo.color;
     ctx.stroke();
     ctx.fillStyle = dibujo.estilo.color;
-    ctx.fillText(texto, a.x + 8, a.y - 6);
+    ctx.fillText(texto, a.x + 8, a.y - 6 * escala);
   } else {
     ctx.fillStyle = dibujo.estilo.color;
     ctx.fillText(texto, a.x, a.y);
@@ -856,7 +915,7 @@ function pintarCaja(ctx: CanvasRenderingContext2D, a: XY, b: XY, rellenar: boole
   const alto = Math.abs(b.y - a.y);
   if (rellenar) {
     ctx.save();
-    ctx.globalAlpha *= 0.12;
+    aplicarRelleno(ctx, 0.12);
     ctx.fillRect(x, y, ancho, alto);
     ctx.restore();
   }
@@ -1037,7 +1096,7 @@ function pintarAvanzado(
     if (dibujo.tipo === "polyline" && dibujo.cerrado) {
       ctx.closePath();
       ctx.save();
-      ctx.globalAlpha *= 0.12;
+      aplicarRelleno(ctx, 0.12);
       ctx.fill();
       ctx.restore();
     }
@@ -1057,7 +1116,8 @@ function pintarAvanzado(
     return true;
   }
   if (dibujo.tipo === "trend-angle") {
-    trazo(ctx, a, b);
+    const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
+    trazo(ctx, inicio, fin);
     const angulo = Math.atan2(a.y - b.y, b.x - a.x);
     const radio = Math.min(40, Math.max(18, Math.hypot(b.x - a.x, b.y - a.y) / 3));
     ctx.save();
@@ -1073,15 +1133,16 @@ function pintarAvanzado(
   }
   if (dibujo.tipo === "callout") {
     const texto = dibujo.texto?.trim() || "Texto";
+    const tam = dibujo.tamTexto ?? 12;
     ctx.save();
-    ctx.font = FUENTE;
+    ctx.font = fuente(tam);
     ctx.setLineDash([]);
     const anchoCaja = Math.max(88, ctx.measureText(texto).width + 16);
-    const caja = { x: b.x, y: b.y - 26, w: anchoCaja, h: 30 };
+    const caja = { x: b.x, y: b.y - 26 * (tam / 12), w: anchoCaja, h: 30 * (tam / 12) };
     const centro = { x: caja.x + caja.w / 2, y: caja.y + caja.h / 2 };
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#1e222d";
-    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = dibujo.relleno?.color ?? "#1e222d";
+    ctx.globalAlpha = dibujo.relleno ? dibujo.relleno.opacidad / 100 : 0.94;
     ctx.beginPath();
     ctx.moveTo(centro.x - 8, centro.y);
     ctx.lineTo(a.x, a.y);
@@ -1101,7 +1162,7 @@ function pintarAvanzado(
     return true;
   }
   if (dibujo.tipo === "fib-fan") {
-    for (const { hacia, ratio } of rayosAbanicoFib(a, b)) {
+    for (const { hacia, ratio } of rayosAbanicoFib(a, b, nivelesDe(dibujo).map((nivel) => nivel.valor))) {
       trazo(ctx, a, extremoRayo(a, hacia, ancho, alto));
       textoSuelto(ctx, ratio.toString(), hacia.x, hacia.y, color);
     }
@@ -1120,7 +1181,7 @@ function pintarAvanzado(
     ctx.globalAlpha *= 0.5;
     trazo(ctx, a, b);
     ctx.restore();
-    for (const ratio of NIVELES_CIRCULOS) {
+    for (const { valor: ratio } of nivelesDe(dibujo)) {
       const r = radio * ratio;
       ctx.beginPath();
       if (dibujo.tipo === "fib-circles") ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
@@ -1136,7 +1197,10 @@ function pintarAvanzado(
     ctx.globalAlpha *= 0.6;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
-    for (const ratio of NIVELES_GANN) {
+    const nivelesGann = nivelesDe(dibujo)
+      .map((nivel) => nivel.valor)
+      .filter((valor) => valor > 0 && valor < 1);
+    for (const ratio of nivelesGann) {
       const x = a.x + (b.x - a.x) * ratio;
       const y = a.y + (b.y - a.y) * ratio;
       trazo(ctx, { x, y: a.y }, { x, y: b.y });
@@ -1145,7 +1209,7 @@ function pintarAvanzado(
     ctx.restore();
     // Etiquetas de cada nivel encima de la caja, saltando las que no caben.
     let ultimaX = Number.NEGATIVE_INFINITY;
-    const niveles = [0, ...NIVELES_GANN, 1];
+    const niveles = [0, ...nivelesGann, 1];
     for (const ratio of b.x >= a.x ? niveles : [...niveles].reverse()) {
       const x = a.x + (b.x - a.x) * ratio;
       if (x - ultimaX < 34 && ratio !== 1) continue;
@@ -1170,7 +1234,7 @@ function pintarAvanzado(
     const centro = linea(0);
     if (sup && inf) {
       ctx.save();
-      ctx.globalAlpha *= 0.1;
+      aplicarRelleno(ctx, 0.1);
       ctx.beginPath();
       ctx.moveTo(sup[0].x, sup[0].y);
       ctx.lineTo(sup[1].x, sup[1].y);
@@ -1238,7 +1302,7 @@ function poligono(ctx: CanvasRenderingContext2D, pts: readonly XY[], rellenar: b
   ctx.closePath();
   if (rellenar) {
     ctx.save();
-    ctx.globalAlpha *= 0.12;
+    aplicarRelleno(ctx, 0.12);
     ctx.fill();
     ctx.restore();
   }

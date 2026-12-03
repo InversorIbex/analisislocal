@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 export interface EstadoCarga {
-  fase: "inicial" | "cargando" | "listo" | "error";
+  fase: "inicial" | "cargando" | "listo" | "error" | "sin-conexion";
   texto: string;
 }
 

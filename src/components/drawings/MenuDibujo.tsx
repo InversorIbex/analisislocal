@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { IconoCandado, IconoCheck, IconoCopiar, IconoPapelera } from "@/components/icons/Icons";
+import { IconoCandado, IconoCheck, IconoCopiar, IconoEngranaje, IconoPapelera } from "@/components/icons/Icons";
 import { estiloLinea, LINEAS, nombreIndicador, resumenIndicador } from "@/data/indicators";
+import { esOscilador } from "@/lib/chart/pintarIndicadores";
+import { formatoPrecio } from "@/lib/chart/format";
+import { crearDibujo } from "@/lib/drawings/geometry";
+import { crearAlerta } from "@/state/alertas";
+import { alternarPanel } from "@/state/seguimiento";
 import type { BarraFlotante, EditorTexto, MenuContexto } from "@/components/chart/useDibujos";
 import { PaletaColores } from "@/components/ui/PaletaColores";
 import { nombreHerramienta } from "@/data/tools";
@@ -25,13 +30,15 @@ export function MenuDibujo({
   onCerrar,
   onCopiar,
   onEditarTexto,
+  onPropiedades,
 }: {
   menu: MenuContexto;
   onCerrar: () => void;
   onCopiar: () => void;
   onEditarTexto: (id: string) => void;
+  onPropiedades: (id: string) => void;
 }) {
-  const alto = menu.tipo === "escala" ? 160 : menu.tipo === "indicador" ? 330 : 470;
+  const alto = menu.tipo === "escala" ? 160 : menu.tipo === "indicador" ? 330 : menu.tipo === "grafico" ? 150 : 520;
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - 272));
   const top = Math.max(8, Math.min(menu.y, window.innerHeight - alto));
 
@@ -44,12 +51,56 @@ export function MenuDibujo({
     >
       {menu.tipo === "escala" ? (
         <MenuEscala onCerrar={onCerrar} />
+      ) : menu.tipo === "grafico" ? (
+        <MenuGrafico precio={menu.punto.price} punto={menu.punto} onCerrar={onCerrar} />
       ) : menu.tipo === "indicador" ? (
         <MenuIndicador uid={menu.uid} linea={menu.linea} onCerrar={onCerrar} />
       ) : (
-        <MenuEstilo id={menu.id} onCerrar={onCerrar} onCopiar={onCopiar} onEditarTexto={onEditarTexto} />
+        <MenuEstilo
+          id={menu.id}
+          onCerrar={onCerrar}
+          onCopiar={onCopiar}
+          onEditarTexto={onEditarTexto}
+          onPropiedades={onPropiedades}
+        />
       )}
     </div>
+  );
+}
+
+/** Clic derecho en una zona vacía del gráfico. */
+function MenuGrafico({ precio, punto, onCerrar }: { precio: number; punto: { time: number; price: number }; onCerrar: () => void }) {
+  const { estado, anadirDibujo } = useChartSession();
+  return (
+    <>
+      <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">
+        {estado.ticker} · {formatoPrecio.format(precio)}
+      </p>
+      <OpcionMenu
+        onClick={() => {
+          crearAlerta({ ticker: estado.ticker, precio: Number(precio.toFixed(4)), condicion: "cruza" });
+          onCerrar();
+        }}
+      >
+        🔔 Añadir alerta en {formatoPrecio.format(precio)}
+      </OpcionMenu>
+      <OpcionMenu
+        onClick={() => {
+          anadirDibujo(crearDibujo("horizontal", [punto]));
+          onCerrar();
+        }}
+      >
+        Línea horizontal en {formatoPrecio.format(precio)}
+      </OpcionMenu>
+      <OpcionMenu
+        onClick={() => {
+          alternarPanel("alertas");
+          onCerrar();
+        }}
+      >
+        Ver alertas…
+      </OpcionMenu>
+    </>
   );
 }
 
@@ -128,6 +179,26 @@ function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; o
       >
         Configuración…
       </OpcionMenu>
+      {indicador.eje ? (
+        <OpcionMenu
+          onClick={() => {
+            const { eje: _eje, ...resto } = indicador;
+            actualizarIndicador(uid, { ...resto, eje: undefined });
+            onCerrar();
+          }}
+        >
+          Eje vertical automático
+        </OpcionMenu>
+      ) : esOscilador(indicador.tipo) ? (
+        <OpcionMenu
+          onClick={() => {
+            abrirAjustes({ modo: "editar", uid });
+            onCerrar();
+          }}
+        >
+          Fijar máximo y mínimo del eje…
+        </OpcionMenu>
+      ) : null}
       <OpcionMenu
         onClick={() => {
           actualizarIndicador(uid, { oculto: true });
@@ -196,11 +267,13 @@ function MenuEstilo({
   onCerrar,
   onCopiar,
   onEditarTexto,
+  onPropiedades,
 }: {
   id: string;
   onCerrar: () => void;
   onCopiar: () => void;
   onEditarTexto: (id: string) => void;
+  onPropiedades: (id: string) => void;
 }) {
   const { estado, actualizarDibujo, eliminarDibujo, cambiar } = useChartSession();
   const dibujo = estado.dibujos.find((item) => item.id === id);
@@ -248,6 +321,15 @@ function MenuEstilo({
         />
       </label>
       <div className="mx-3 my-2 h-px bg-tv-border" />
+      <OpcionMenu
+        atajo="Doble clic"
+        onClick={() => {
+          onPropiedades(dibujo.id);
+          onCerrar();
+        }}
+      >
+        Propiedades…
+      </OpcionMenu>
       {dibujo.tipo === "text" || dibujo.tipo === "note" || dibujo.tipo === "callout" ? (
         <OpcionMenu
           onClick={() => {
@@ -256,6 +338,16 @@ function MenuEstilo({
           }}
         >
           Editar texto
+        </OpcionMenu>
+      ) : null}
+      {(dibujo.tipo === "horizontal" || dibujo.tipo === "horizontal-ray") && dibujo.puntos[0] ? (
+        <OpcionMenu
+          onClick={() => {
+            crearAlerta({ ticker: estado.ticker, precio: Number((dibujo.puntos[0]?.price ?? 0).toFixed(4)), condicion: "cruza" });
+            onCerrar();
+          }}
+        >
+          🔔 Añadir alerta en esta línea
         </OpcionMenu>
       ) : null}
       <OpcionMenu
@@ -356,17 +448,19 @@ export function BarraDibujo({
   barra,
   onCopiar,
   onCerrar,
+  onPropiedades,
 }: {
   barra: BarraFlotante;
   onCopiar: () => void;
   onCerrar: () => void;
+  onPropiedades: (id: string) => void;
 }) {
   const { estado, actualizarDibujo, eliminarDibujo } = useChartSession();
   const [paleta, setPaleta] = useState(false);
   const dibujo = estado.dibujos.find((item) => item.id === barra.id);
   if (!dibujo) return null;
 
-  const ANCHO = 300;
+  const ANCHO = 340;
   const left = Math.max(8, Math.min(barra.x - ANCHO / 2, window.innerWidth - ANCHO - 8));
   const arriba = barra.y - 60 > 8;
   const top = arriba ? barra.y - 56 : barra.y + 20;
@@ -405,6 +499,9 @@ export function BarraDibujo({
         onClick={() => cambiarEstilo({ grosor: (dibujo.estilo.grosor % 4) + 1 })}
       >
         <span className="w-5 rounded-full bg-tv-text" style={{ height: dibujo.estilo.grosor }} />
+      </BotonBarra>
+      <BotonBarra nombre="Propiedades (doble clic sobre el dibujo)" onClick={() => onPropiedades(dibujo.id)}>
+        <IconoEngranaje size={16} />
       </BotonBarra>
       <Divisor />
       <BotonBarra nombre="Copiar: la copia sigue al ratón; arrástrala con el botón pulsado y suéltala donde quieras" onClick={onCopiar} texto="Copiar">

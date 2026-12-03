@@ -2,13 +2,25 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  LineType,
+  type AutoscaleInfo,
   type IChartApi,
   type ISeriesApi,
   type SeriesType,
 } from "lightweight-charts";
+import { PerfilVolumen } from "@/lib/chart/perfilVolumen";
 import {
+  adx,
   aPuntos,
   atr,
+  donchian,
+  keltner,
+  mfi,
+  momentum,
+  pivotes,
+  psar,
+  roc,
+  williamsR,
   bandasBollinger,
   cci,
   ema,
@@ -91,9 +103,14 @@ export function montarIndicadores(
   return series;
 }
 
+const OSCILADORES = new Set(["rsi", "macd", "stoch", "cci", "obv", "atr", "adx", "williams", "mfi", "momentum", "roc"]);
+
 export function esOscilador(tipo: string): boolean {
-  return tipo === "rsi" || tipo === "macd" || tipo === "stoch" || tipo === "cci" || tipo === "obv" || tipo === "atr";
+  return OSCILADORES.has(tipo);
 }
+
+/** Perfil de volumen enganchado a cada serie auxiliar (para darle velas nuevas al refrescar). */
+const PERFILES = new WeakMap<ISeriesApi<SeriesType>, PerfilVolumen>();
 
 function precios(velas: Vela[], fuente: FuentePrecio | undefined): number[] {
   switch (fuente) {
@@ -192,12 +209,25 @@ function seriesDe(
     if (serie) META.set(serie, { uid: indicador.uid, linea: id });
     return serie;
   };
-  /** Oscilador con escala fija y líneas de nivel (RSI, estocástico, CCI). */
-  const conNiveles = (serie: ISeriesApi<SeriesType> | null, valores: number[], rango?: [number, number]) => {
+  /**
+   * Oscilador con líneas de nivel (RSI, estocástico, CCI). La escala se ajusta a
+   * los datos, pero siempre deja ver los niveles (p. ej. 70 y 30), como en TradingView.
+   */
+  const conNiveles = (serie: ISeriesApi<SeriesType> | null, valores: number[]) => {
     if (!serie) return;
-    if (rango) {
-      serie.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: rango[0], maxValue: rango[1] } }) });
-    }
+    serie.applyOptions({
+      autoscaleInfoProvider: (base: () => AutoscaleInfo | null) => {
+        const info = base();
+        if (!info?.priceRange) return info;
+        return {
+          ...info,
+          priceRange: {
+            minValue: Math.min(info.priceRange.minValue, ...valores),
+            maxValue: Math.max(info.priceRange.maxValue, ...valores),
+          },
+        };
+      },
+    });
     niveles(serie, valores, e("niveles"));
     creadas.push(serie);
   };
@@ -226,7 +256,7 @@ function seriesDe(
     anadir(trazar(nube.chikou, "chikou"));
   }
   if (indicador.tipo === "rsi") {
-    conNiveles(trazar(rsi(origen, entero("periodo")), "linea"), [p("sobrecompra"), p("sobreventa")], [0, 100]);
+    conNiveles(trazar(rsi(origen, entero("periodo")), "linea"), [p("sobrecompra"), p("sobreventa")]);
   }
   if (indicador.tipo === "macd") {
     const estudio = macd(origen, entero("rapida"), entero("lenta"), entero("senal"));
@@ -251,12 +281,101 @@ function seriesDe(
   }
   if (indicador.tipo === "stoch") {
     const estudio = estocastico(velas, entero("periodo"), entero("suavizado"));
-    conNiveles(trazar(estudio.k, "k"), [p("sobrecompra"), p("sobreventa")], [0, 100]);
+    conNiveles(trazar(estudio.k, "k"), [p("sobrecompra"), p("sobreventa")]);
     anadir(trazar(estudio.d, "d"));
   }
   if (indicador.tipo === "cci") conNiveles(trazar(cci(velas, entero("periodo")), "linea"), [100, -100]);
   if (indicador.tipo === "obv") anadir(trazar(obv(velas), "linea"));
   if (indicador.tipo === "atr") anadir(trazar(atr(velas, entero("periodo")), "linea"));
+  if (indicador.tipo === "adx") {
+    const estudio = adx(velas, entero("periodo"));
+    anadir(trazar(estudio.adx, "adx"));
+    anadir(trazar(estudio.pdi, "pdi"));
+    anadir(trazar(estudio.mdi, "mdi"));
+  }
+  if (indicador.tipo === "psar") {
+    const puntos = psar(velas, p("inicio"), p("incremento"), p("maximo"));
+    for (const [id, alcista] of [["alcista", true], ["bajista", false]] as const) {
+      const serie = trazar(puntos.map((punto) => (punto.alcista === alcista ? punto.valor : null)), id);
+      if (serie && !reciclaje) {
+        serie.applyOptions({ lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: Math.max(1.5, e(id).grosor) });
+      }
+      anadir(serie);
+    }
+  }
+  if (indicador.tipo === "pivotes") {
+    const niveles = pivotes(velas);
+    for (const id of ["p", "r1", "r2", "r3", "s1", "s2", "s3"] as const) {
+      const serie = trazar(niveles[id], id);
+      if (serie && !reciclaje) serie.applyOptions({ lineType: LineType.WithSteps });
+      anadir(serie);
+    }
+  }
+  if (indicador.tipo === "williams") {
+    conNiveles(trazar(williamsR(velas, entero("periodo")), "linea"), [p("sobrecompra"), p("sobreventa")]);
+  }
+  if (indicador.tipo === "mfi") {
+    conNiveles(trazar(mfi(velas, entero("periodo")), "linea"), [p("sobrecompra"), p("sobreventa")]);
+  }
+  if (indicador.tipo === "momentum") conNiveles(trazar(momentum(origen, entero("periodo")), "linea"), [0]);
+  if (indicador.tipo === "roc") conNiveles(trazar(roc(origen, entero("periodo")), "linea"), [0]);
+  if (indicador.tipo === "keltner") {
+    const canal = keltner(velas, entero("periodo"), p("multiplicador"), entero("periodoAtr"));
+    anadir(trazar(canal.superior, "superior"));
+    anadir(trazar(canal.media, "base"));
+    anadir(trazar(canal.inferior, "inferior"));
+  }
+  if (indicador.tipo === "donchian") {
+    const canal = donchian(velas, entero("periodo"));
+    anadir(trazar(canal.superior, "superior"));
+    anadir(trazar(canal.media, "base"));
+    anadir(trazar(canal.inferior, "inferior"));
+  }
+  if (indicador.tipo === "vprofile") {
+    // Serie invisible que solo sirve para enganchar el dibujo del perfil al panel de precios.
+    const datos = velas.map((vela) => ({ time: vela.time, value: vela.close }));
+    const opciones = {
+      filas: entero("filas"),
+      colorSube: e("sube").color,
+      colorBaja: e("baja").color,
+      colorPoc: e("poc").color,
+      grosorPoc: e("poc").visible ? e("poc").grosor : 0,
+      verSube: e("sube").visible,
+      verBaja: e("baja").visible,
+    };
+    if (reciclaje) {
+      const serie = reciclar(datos);
+      if (serie) {
+        PERFILES.get(serie)?.actualizar(velas);
+        creadas.push(serie);
+      }
+    } else if (datos.length > 0) {
+      const serie = grafico.addSeries(
+        LineSeries,
+        {
+          color: "rgba(0,0,0,0)",
+          lineVisible: false,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          autoscaleInfoProvider: () => null,
+        },
+        pane,
+      );
+      serie.setData(datos);
+      const perfil = new PerfilVolumen(velas, opciones);
+      serie.attachPrimitive(perfil);
+      PERFILES.set(serie, perfil);
+      creadas.push(serie);
+    }
+  }
+  // Eje vertical fijo elegido por el usuario: todas las series del panel comparten ese rango.
+  const eje = indicador.eje;
+  if (eje && pane > 0) {
+    for (const serie of creadas) {
+      serie.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: eje.min, maxValue: eje.max } }) });
+    }
+  }
   return creadas;
 }
 
@@ -271,8 +390,11 @@ export function estirarPaneles(grafico: IChartApi) {
     paneles[1]?.setStretchFactor(0.22);
     return;
   }
-  paneles[0]?.setStretchFactor(0.58);
-  paneles[1]?.setStretchFactor(0.14);
-  const resto = 0.28 / (paneles.length - 2);
+  // Los osciladores se reparten más altura cuantos más haya (hasta un 45 %).
+  const osciladores = paneles.length - 2;
+  const total = Math.min(0.45, 0.24 + 0.07 * (osciladores - 1));
+  paneles[0]?.setStretchFactor(1 - total - 0.12);
+  paneles[1]?.setStretchFactor(0.12);
+  const resto = total / osciladores;
   for (let indice = 2; indice < paneles.length; indice += 1) paneles[indice]?.setStretchFactor(resto);
 }

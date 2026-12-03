@@ -6,8 +6,11 @@ import { formatoCambio, formatoPrecio } from "@/lib/chart/format";
 import { useBusquedaSimbolos } from "@/lib/market/useBusquedaSimbolos";
 import { cargarCotizacion, type Cotizacion } from "@/lib/market/yahoo";
 import { useChartSession } from "@/state/chartSession";
+import { useAlertas } from "@/state/alertas";
 import {
+  alternarPanel,
   alternarPanelSeguimiento,
+  usePanelDerecho,
   anadirASeguimiento,
   moverEnSeguimiento,
   quitarDeSeguimiento,
@@ -17,22 +20,43 @@ import {
 
 const REFRESCO = 60_000;
 
-/** Columna derecha de iconos (como la de TradingView) con el botón de la lista de seguimiento. */
+/** Columna derecha de iconos (como la de TradingView): lista de seguimiento y alertas. */
 export function BarraDerecha() {
-  const abierto = usePanelSeguimiento();
+  const panel = usePanelDerecho();
+  const alertasActivas = useAlertas().filter((alerta) => alerta.activa).length;
+  const boton = (activo: boolean) =>
+    `relative flex h-[38px] w-[38px] items-center justify-center rounded-md ${
+      activo ? "bg-tv-hover text-tv-accent" : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
+    }`;
   return (
-    <aside className="flex w-[46px] shrink-0 flex-col items-center border-l border-tv-border bg-tv-bg py-1">
+    <aside className="flex w-[46px] shrink-0 flex-col items-center gap-1 border-l border-tv-border bg-tv-bg py-1">
       <button
         type="button"
-        title={abierto ? "Ocultar lista de seguimiento" : "Lista de seguimiento"}
+        title={panel === "seguimiento" ? "Ocultar lista de seguimiento" : "Lista de seguimiento"}
         aria-label="Lista de seguimiento"
-        aria-pressed={abierto}
-        onClick={alternarPanelSeguimiento}
-        className={`flex h-[38px] w-[38px] items-center justify-center rounded-md ${
-          abierto ? "bg-tv-hover text-tv-accent" : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
-        }`}
+        aria-pressed={panel === "seguimiento"}
+        onClick={() => alternarPanel("seguimiento")}
+        className={boton(panel === "seguimiento")}
       >
         <IconoLista />
+      </button>
+      <button
+        type="button"
+        title={panel === "alertas" ? "Ocultar alertas" : "Alertas de precio"}
+        aria-label="Alertas"
+        aria-pressed={panel === "alertas"}
+        onClick={() => alternarPanel("alertas")}
+        className={boton(panel === "alertas")}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" />
+          <path d="M10 20.5a2 2 0 0 0 4 0" />
+        </svg>
+        {alertasActivas > 0 ? (
+          <span className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-[#f7a600] px-1 text-[10px] leading-4 font-semibold text-black">
+            {alertasActivas}
+          </span>
+        ) : null}
       </button>
     </aside>
   );

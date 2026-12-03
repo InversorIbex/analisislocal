@@ -1,3 +1,4 @@
+import { almacen } from "@/lib/almacen";
 import { useSyncExternalStore } from "react";
 
 export type TemaId = "oscuro" | "claro";
@@ -6,7 +7,7 @@ const CLAVE = "vistalocal.tema";
 
 function leerTema(): TemaId {
   try {
-    return localStorage.getItem(CLAVE) === "claro" ? "claro" : "oscuro";
+    return almacen.getItem(CLAVE) === "claro" ? "claro" : "oscuro";
   } catch {
     return "oscuro";
   }
@@ -36,7 +37,7 @@ export function fijarTema(valor: TemaId) {
   tema = valor;
   aplicar(valor);
   try {
-    localStorage.setItem(CLAVE, valor);
+    almacen.setItem(CLAVE, valor);
   } catch {
     // El tema sigue aplicado en esta sesión.
   }
@@ -72,7 +73,7 @@ const CLAVE_FONDO = "vistalocal.fondo";
 
 function leerFondo(): FondoId {
   try {
-    const guardado = localStorage.getItem(CLAVE_FONDO);
+    const guardado = almacen.getItem(CLAVE_FONDO);
     return FONDOS_PASTEL.some((item) => item.id === guardado) ? (guardado as FondoId) : "tema";
   } catch {
     return "tema";
@@ -96,7 +97,7 @@ export function useFondo(): FondoId {
 export function fijarFondo(valor: FondoId) {
   fondo = valor;
   try {
-    localStorage.setItem(CLAVE_FONDO, valor);
+    almacen.setItem(CLAVE_FONDO, valor);
   } catch {
     // El fondo sigue aplicado en esta sesión.
   }

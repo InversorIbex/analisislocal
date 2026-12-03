@@ -1,7 +1,7 @@
 {
   "name": "vistalocal",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "VistaLocal: gráficos financieros locales al estilo TradingView",
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-opener": "^2",
     "lightweight-charts": "^5.3.0",
     "react": "^19.1.0",

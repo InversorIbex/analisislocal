@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { abrirAvisoLegal, IndicadorGuardado } from "@/components/layout/Avisos";
 import { nombreHerramienta } from "@/data/tools";
 import { formatoCambio, formatoPrecio } from "@/lib/chart/format";
 import { obtenerInfoApp } from "@/lib/tauri/commands";
@@ -36,6 +37,8 @@ export function StatusBar() {
       </span>
       {carga.fase === "error" ? (
         <span className="text-tv-down">{carga.texto}</span>
+      ) : carga.fase === "sin-conexion" ? (
+        <span className="text-[#f7a600]">⚠ {carga.texto}</span>
       ) : (
         <EnDirecto temporalidad={estado.temporalidad} cargando={carga.fase === "cargando"} />
       )}
@@ -45,7 +48,13 @@ export function StatusBar() {
           <span className="text-tv-muted"> · Esc para la cruz</span>
         </span>
       ) : null}
-      <span className="ml-auto">{etiquetaEscala(estado.escala)}</span>
+      <span className="ml-auto">
+        <IndicadorGuardado />
+      </span>
+      <button type="button" className="hover:text-tv-text" onClick={abrirAvisoLegal}>
+        Aviso legal
+      </button>
+      <span>{etiquetaEscala(estado.escala)}</span>
       <span>UTC</span>
       <span>{info}</span>
     </footer>

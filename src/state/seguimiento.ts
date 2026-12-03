@@ -1,3 +1,4 @@
+import { almacen } from "@/lib/almacen";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -10,7 +11,7 @@ const POR_DEFECTO = ["AAPL", "MSFT", "NVDA", "AMZN", "TSLA", "SAN.MC", "ITX.MC"]
 
 function leer(): string[] {
   try {
-    const crudo = localStorage.getItem(CLAVE);
+    const crudo = almacen.getItem(CLAVE);
     if (crudo === null) return POR_DEFECTO;
     const lista = JSON.parse(crudo) as unknown;
     return Array.isArray(lista) ? lista.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
@@ -20,7 +21,19 @@ function leer(): string[] {
 }
 
 let lista: string[] = leer();
-let abierto = localStorage.getItem(CLAVE_PANEL) !== "0";
+/** Panel abierto en la columna derecha: lista de seguimiento, alertas o ninguno. */
+export type PanelDerecho = "seguimiento" | "alertas" | null;
+const CLAVE_PANEL_DERECHO = "vistalocal.panel.derecho";
+
+function leerPanel(): PanelDerecho {
+  const guardado = almacen.getItem(CLAVE_PANEL_DERECHO);
+  if (guardado === "seguimiento" || guardado === "alertas") return guardado;
+  if (guardado === "ninguno") return null;
+  // Versión anterior: solo se guardaba si la lista estaba abierta.
+  return almacen.getItem(CLAVE_PANEL) === "0" ? null : "seguimiento";
+}
+
+let panel: PanelDerecho = leerPanel();
 const oyentes = new Set<() => void>();
 
 function avisar() {
@@ -36,7 +49,7 @@ function suscribir(aviso: () => void) {
 
 function fijarLista(siguiente: string[]) {
   lista = siguiente;
-  localStorage.setItem(CLAVE, JSON.stringify(lista));
+  almacen.setItem(CLAVE, JSON.stringify(lista));
   avisar();
 }
 
@@ -45,12 +58,23 @@ export function useSeguimiento(): string[] {
 }
 
 export function usePanelSeguimiento(): boolean {
-  return useSyncExternalStore(suscribir, () => abierto, () => abierto);
+  return useSyncExternalStore(suscribir, () => panel === "seguimiento", () => panel === "seguimiento");
+}
+
+export function usePanelDerecho(): PanelDerecho {
+  return useSyncExternalStore(suscribir, () => panel, () => panel);
+}
+
+/** Abre ese panel, o lo cierra si ya estaba abierto. */
+export function alternarPanel(siguiente: Exclude<PanelDerecho, null>) {
+  panel = panel === siguiente ? null : siguiente;
+  almacen.setItem(CLAVE_PANEL_DERECHO, panel ?? "ninguno");
+  avisar();
 }
 
 export function alternarPanelSeguimiento() {
-  abierto = !abierto;
-  localStorage.setItem(CLAVE_PANEL, abierto ? "1" : "0");
+  panel = panel === "seguimiento" ? null : "seguimiento";
+  almacen.setItem(CLAVE_PANEL_DERECHO, panel ?? "ninguno");
   avisar();
 }
 

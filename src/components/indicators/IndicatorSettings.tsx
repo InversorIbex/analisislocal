@@ -13,6 +13,7 @@ import {
   TRAZOS_LINEA,
   type DefinicionLinea,
 } from "@/data/indicators";
+import { esOscilador } from "@/lib/chart/pintarIndicadores";
 import { useChartSession } from "@/state/chartSession";
 import type { EstiloLineaIndicador, FuentePrecio, IndicadorActivo, TrazoLinea } from "@/types/chart";
 
@@ -73,6 +74,12 @@ function Formulario({
     Object.fromEntries(definiciones.map((def) => [def.id, String(original.params[def.id] ?? def.defecto)])),
   );
   const [fuente, setFuente] = useState<FuentePrecio | undefined>(original.fuente);
+  const oscilador = esOscilador(original.tipo);
+  const [ejeManual, setEjeManual] = useState(Boolean(original.eje));
+  const [ejeTexto, setEjeTexto] = useState(() => ({
+    min: original.eje ? String(original.eje.min) : (EJE_SUGERIDO[original.tipo]?.[0] ?? ""),
+    max: original.eje ? String(original.eje.max) : (EJE_SUGERIDO[original.tipo]?.[1] ?? ""),
+  }));
   const [estilos, setEstilos] = useState<Record<string, EstiloLineaIndicador>>(() =>
     Object.fromEntries(lineas.map((linea) => [linea.id, estiloLinea(original, linea.id)])),
   );
@@ -90,8 +97,15 @@ function Formulario({
       else if (numero < def.min || numero > def.max) salida[def.id] = `Entre ${def.min} y ${def.max}`;
       else if (!def.paso && !Number.isInteger(numero)) salida[def.id] = "Debe ser un número entero";
     }
+    if (oscilador && ejeManual) {
+      const min = numeroDe(ejeTexto.min);
+      const max = numeroDe(ejeTexto.max);
+      if (min === null) salida.ejeMin = "Escribe un número";
+      if (max === null) salida.ejeMax = "Escribe un número";
+      if (min !== null && max !== null && max <= min) salida.ejeMax = "Debe ser mayor que el mínimo";
+    }
     return salida;
-  }, [definiciones, textos]);
+  }, [definiciones, textos, oscilador, ejeManual, ejeTexto]);
   const valido = Object.keys(errores).length === 0;
 
   const guardar = () => {
@@ -102,7 +116,16 @@ function Formulario({
     const params = Object.fromEntries(
       definiciones.map((def) => [def.id, Number((textos[def.id] ?? "").replace(",", "."))]),
     );
-    onGuardar({ ...original, params, fuente, estilos });
+    const min = numeroDe(ejeTexto.min);
+    const max = numeroDe(ejeTexto.max);
+    const { eje: _previo, ...resto } = original;
+    onGuardar({
+      ...resto,
+      params,
+      fuente,
+      estilos,
+      ...(oscilador && ejeManual && min !== null && max !== null ? { eje: { min, max } } : {}),
+    });
   };
 
   const restablecer = () => {
@@ -111,6 +134,7 @@ function Formulario({
     setTextos(Object.fromEntries(Object.entries(params).map(([clave, valor]) => [clave, String(valor)])));
     setFuente(defecto.fuente);
     setEstilos(defecto.estilos);
+    setEjeManual(false);
   };
 
   useEffect(() => {
@@ -153,7 +177,7 @@ function Formulario({
         </header>
 
         <nav className="flex shrink-0 gap-5 border-b border-tv-border px-5 text-[13px]">
-          {definiciones.length > 0 || ADMITE_FUENTE.has(original.tipo) ? (
+          {definiciones.length > 0 || ADMITE_FUENTE.has(original.tipo) || oscilador ? (
             <BotonPestana activa={pestana === "parametros"} onClick={() => setPestana("parametros")}>
               Parámetros
             </BotonPestana>
@@ -208,6 +232,48 @@ function Formulario({
                     ))}
                   </select>
                 </label>
+              ) : null}
+              {oscilador ? (
+                <fieldset className="mt-1 flex flex-col gap-2 border-t border-tv-border pt-3 text-[13px]">
+                  <legend className="sr-only">Eje vertical</legend>
+                  <label className="grid grid-cols-[1fr_120px] items-center gap-3">
+                    <span>Eje vertical</span>
+                    <select
+                      value={ejeManual ? "manual" : "auto"}
+                      onChange={(evento) => setEjeManual(evento.target.value === "manual")}
+                      className="h-8 w-full rounded border border-tv-border bg-tv-bg px-1 text-[13px] outline-none focus:border-tv-accent"
+                    >
+                      <option value="auto">Automático</option>
+                      <option value="manual">Manual</option>
+                    </select>
+                  </label>
+                  {ejeManual ? (
+                    (["max", "min"] as const).map((lado) => {
+                      const error = errores[lado === "min" ? "ejeMin" : "ejeMax"];
+                      return (
+                        <label key={lado} className="grid grid-cols-[1fr_120px] items-center gap-3">
+                          <span className="pl-3 text-tv-muted">{lado === "max" ? "Máximo" : "Mínimo"}</span>
+                          <span className="flex flex-col">
+                            <input
+                              inputMode="decimal"
+                              value={ejeTexto[lado]}
+                              onChange={(evento) => setEjeTexto((actual) => ({ ...actual, [lado]: evento.target.value }))}
+                              onFocus={(evento) => evento.target.select()}
+                              className={`h-8 w-full rounded border bg-tv-bg px-2 text-right tabular-nums outline-none focus:border-tv-accent ${
+                                error ? "border-tv-down" : "border-tv-border"
+                              }`}
+                            />
+                            {error ? <span className="mt-0.5 text-right text-[11px] text-tv-down">{error}</span> : null}
+                          </span>
+                        </label>
+                      );
+                    })
+                  ) : (
+                    <p className="text-[12px] text-tv-muted">
+                      Se ajusta solo a los valores visibles{LINEAS[original.tipo]?.some((linea) => linea.id === "niveles") ? " y siempre muestra los niveles" : ""}.
+                    </p>
+                  )}
+                </fieldset>
               ) : null}
               <p className="mt-1 text-[12px] text-tv-muted">
                 Consejo: usa las flechas ↑ ↓ del teclado para subir o bajar el valor. Intro guarda.
@@ -273,6 +339,20 @@ function Formulario({
       </form>
     </div>
   );
+}
+
+/** Valores con los que se rellena el eje manual la primera vez. */
+const EJE_SUGERIDO: Record<string, [string, string]> = {
+  rsi: ["0", "100"],
+  stoch: ["0", "100"],
+  cci: ["-250", "250"],
+};
+
+function numeroDe(texto: string): number | null {
+  const limpio = texto.trim().replace(",", ".");
+  if (!limpio) return null;
+  const numero = Number(limpio);
+  return Number.isFinite(numero) ? numero : null;
 }
 
 function BotonPestana({ activa, onClick, children }: { activa: boolean; onClick: () => void; children: string }) {

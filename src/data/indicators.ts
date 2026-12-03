@@ -1,3 +1,4 @@
+import { almacen } from "@/lib/almacen";
 import type { EstiloLineaIndicador, FuentePrecio, IndicadorActivo, TrazoLinea } from "@/types/chart";
 
 export type CategoriaIndicador = "tendencia" | "osciladores" | "volumen" | "volatilidad";
@@ -32,6 +33,16 @@ export const INDICADORES: IndicadorInfo[] = [
   { id: "vwma", nombre: "VWMA", categoria: "volumen", descripcion: "Media móvil ponderada por volumen." },
   { id: "bb", nombre: "Bandas de Bollinger", categoria: "volatilidad", descripcion: "Bandas de desviación típica alrededor de una media." },
   { id: "atr", nombre: "ATR", categoria: "volatilidad", descripcion: "Rango verdadero medio de las últimas velas." },
+  { id: "adx", nombre: "ADX / DMI", categoria: "tendencia", descripcion: "Fuerza de la tendencia (ADX) y su dirección (+DI / −DI)." },
+  { id: "psar", nombre: "Parabolic SAR", categoria: "tendencia", descripcion: "Puntos de parada y giro que siguen a la tendencia." },
+  { id: "pivotes", nombre: "Puntos pivote", categoria: "tendencia", descripcion: "Pivote, soportes y resistencias del periodo anterior (día, semana o mes)." },
+  { id: "williams", nombre: "Williams %R", categoria: "osciladores", descripcion: "Posición del cierre en el rango reciente, de 0 a −100." },
+  { id: "mfi", nombre: "Money Flow Index", categoria: "volumen", descripcion: "RSI ponderado por volumen, de 0 a 100." },
+  { id: "momentum", nombre: "Momentum", categoria: "osciladores", descripcion: "Diferencia entre el precio actual y el de hace N velas." },
+  { id: "roc", nombre: "Tasa de cambio (ROC)", categoria: "osciladores", descripcion: "Variación porcentual respecto a hace N velas." },
+  { id: "keltner", nombre: "Canales de Keltner", categoria: "volatilidad", descripcion: "Media exponencial con bandas a varios ATR." },
+  { id: "donchian", nombre: "Canales de Donchian", categoria: "volatilidad", descripcion: "Máximo y mínimo de las últimas N velas." },
+  { id: "vprofile", nombre: "Perfil de volumen visible", categoria: "volumen", descripcion: "Volumen negociado en cada nivel de precio de la zona visible, con el POC." },
 ];
 
 export interface ParametroIndicador {
@@ -87,10 +98,36 @@ export const PARAMETROS: Record<string, ParametroIndicador[]> = {
   ],
   vwap: [],
   obv: [],
+  adx: [periodo(14)],
+  psar: [
+    { id: "inicio", etiqueta: "Inicio", defecto: 0.02, min: 0.001, max: 1, paso: 0.01 },
+    { id: "incremento", etiqueta: "Incremento", defecto: 0.02, min: 0.001, max: 1, paso: 0.01 },
+    { id: "maximo", etiqueta: "Máximo", defecto: 0.2, min: 0.01, max: 1, paso: 0.01 },
+  ],
+  pivotes: [],
+  williams: [
+    periodo(14),
+    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: -20, min: -50, max: 0 },
+    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: -80, min: -100, max: -50 },
+  ],
+  mfi: [
+    periodo(14),
+    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: 80, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: 20, min: 0, max: 50 },
+  ],
+  momentum: [periodo(10)],
+  roc: [periodo(9)],
+  keltner: [
+    periodo(20),
+    { id: "multiplicador", etiqueta: "Multiplicador", defecto: 2, min: 0.1, max: 10, paso: 0.1 },
+    { id: "periodoAtr", etiqueta: "Periodo ATR", defecto: 10, min: 1, max: 200 },
+  ],
+  donchian: [periodo(20)],
+  vprofile: [{ id: "filas", etiqueta: "Número de filas", defecto: 24, min: 6, max: 100 }],
 };
 
 /** Indicadores en los que se puede elegir el precio de origen (cierre, apertura, HL2…). */
-export const ADMITE_FUENTE = new Set(["sma", "ema", "bb", "rsi", "macd"]);
+export const ADMITE_FUENTE = new Set(["sma", "ema", "bb", "rsi", "macd", "momentum", "roc"]);
 
 export const FUENTES: { id: FuentePrecio; etiqueta: string }[] = [
   { id: "close", etiqueta: "Cierre" },
@@ -144,6 +181,43 @@ export const LINEAS: Record<string, DefinicionLinea[]> = {
   supertrend: [
     { id: "alcista", etiqueta: "Tendencia alcista", color: "#089981" },
     { id: "bajista", etiqueta: "Tendencia bajista", color: "#f23645" },
+  ],
+  adx: [
+    { id: "adx", etiqueta: "ADX", color: "#ff9800" },
+    { id: "pdi", etiqueta: "+DI", color: "#089981", grosor: 1 },
+    { id: "mdi", etiqueta: "−DI", color: "#f23645", grosor: 1 },
+  ],
+  psar: [
+    { id: "alcista", etiqueta: "SAR alcista", color: "#089981" },
+    { id: "bajista", etiqueta: "SAR bajista", color: "#f23645" },
+  ],
+  pivotes: [
+    { id: "p", etiqueta: "Pivote (P)", color: "#ff9800", grosor: 1 },
+    { id: "r1", etiqueta: "R1", color: "#f23645", grosor: 1 },
+    { id: "r2", etiqueta: "R2", color: "#f23645", grosor: 1, trazo: "dashed" },
+    { id: "r3", etiqueta: "R3", color: "#f23645", grosor: 1, trazo: "dotted" },
+    { id: "s1", etiqueta: "S1", color: "#089981", grosor: 1 },
+    { id: "s2", etiqueta: "S2", color: "#089981", grosor: 1, trazo: "dashed" },
+    { id: "s3", etiqueta: "S3", color: "#089981", grosor: 1, trazo: "dotted" },
+  ],
+  williams: [{ id: "linea", etiqueta: "%R", color: "#7e57c2" }, NIVELES],
+  mfi: [{ id: "linea", etiqueta: "MFI", color: "#00bcd4" }, NIVELES],
+  momentum: [{ id: "linea", etiqueta: "Momentum", color: "#2962ff" }, { ...NIVELES, etiqueta: "Nivel cero" }],
+  roc: [{ id: "linea", etiqueta: "ROC", color: "#2962ff" }, { ...NIVELES, etiqueta: "Nivel cero" }],
+  keltner: [
+    { id: "superior", etiqueta: "Banda superior", color: "#2962ff", grosor: 1 },
+    { id: "base", etiqueta: "Media (base)", color: "#ff9800", grosor: 1 },
+    { id: "inferior", etiqueta: "Banda inferior", color: "#2962ff", grosor: 1 },
+  ],
+  donchian: [
+    { id: "superior", etiqueta: "Máximo", color: "#2962ff", grosor: 1 },
+    { id: "base", etiqueta: "Punto medio", color: "#ff9800", grosor: 1, trazo: "dashed" },
+    { id: "inferior", etiqueta: "Mínimo", color: "#2962ff", grosor: 1 },
+  ],
+  vprofile: [
+    { id: "sube", etiqueta: "Volumen comprador", color: "#089981", soloColor: true },
+    { id: "baja", etiqueta: "Volumen vendedor", color: "#f23645", soloColor: true },
+    { id: "poc", etiqueta: "POC (precio con más volumen)", color: "#ff9800", grosor: 1 },
   ],
   ichimoku: [
     { id: "tenkan", etiqueta: "Tenkan-sen", color: "#2962ff", grosor: 1 },
@@ -228,6 +302,15 @@ export function nombreCortoIndicador(id: string): string {
     ema: "EMA",
     bb: "BB",
     stoch: "Estoc.",
+    adx: "ADX",
+    psar: "SAR",
+    pivotes: "Pivotes",
+    williams: "%R",
+    mfi: "MFI",
+    roc: "ROC",
+    keltner: "KC",
+    donchian: "DC",
+    vprofile: "Perfil vol.",
   };
   return cortos[id] ?? nombreIndicador(id);
 }
@@ -236,7 +319,7 @@ const CLAVE_FAVORITOS = "vistalocal.indicadores.favoritos";
 
 export function leerFavoritos(): string[] {
   try {
-    const crudo = localStorage.getItem(CLAVE_FAVORITOS);
+    const crudo = almacen.getItem(CLAVE_FAVORITOS);
     if (!crudo) return ["sma", "ema", "rsi", "macd"];
     const lista = JSON.parse(crudo) as unknown;
     if (!Array.isArray(lista)) return [];
@@ -247,5 +330,5 @@ export function leerFavoritos(): string[] {
 }
 
 export function guardarFavoritos(ids: string[]) {
-  localStorage.setItem(CLAVE_FAVORITOS, JSON.stringify(ids));
+  almacen.setItem(CLAVE_FAVORITOS, JSON.stringify(ids));
 }

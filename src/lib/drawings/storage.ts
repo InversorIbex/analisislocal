@@ -1,3 +1,4 @@
+import { almacen } from "@/lib/almacen";
 import type { Dibujo } from "@/types/drawing";
 import { crearIndicador, FUENTES, INDICADORES, LINEAS } from "@/data/indicators";
 import {
@@ -30,9 +31,10 @@ function esDibujo(valor: unknown): valor is Dibujo {
   );
 }
 
+/** Versión 1: todos los dibujos en un único mapa. Se lee solo para migrar. */
 function leerMapa(): Record<string, Dibujo[]> {
   try {
-    const crudo = localStorage.getItem(CLAVE);
+    const crudo = almacen.getItem(CLAVE);
     if (!crudo) return {};
     const datos = JSON.parse(crudo) as Record<string, unknown>;
     if (!datos || typeof datos !== "object") return {};
@@ -47,15 +49,39 @@ function leerMapa(): Record<string, Dibujo[]> {
   }
 }
 
+/**
+ * Versión 2: un archivo por gráfico (`vistalocal.dibujos.v2.AAPL|1D`), así
+ * guardar un dibujo no reescribe los de todos los demás gráficos.
+ */
+const PREFIJO_DIBUJOS = "vistalocal.dibujos.v2.";
+let migrado = false;
+
+function migrarDibujos() {
+  if (migrado) return;
+  migrado = true;
+  if (almacen.claves(PREFIJO_DIBUJOS).length > 0) return;
+  const antiguo = leerMapa();
+  for (const [clave, lista] of Object.entries(antiguo)) {
+    if (lista.length > 0) almacen.setItem(PREFIJO_DIBUJOS + clave, JSON.stringify(lista));
+  }
+}
+
 export function cargarDibujos(clave: string): Dibujo[] {
-  return leerMapa()[clave] ?? [];
+  migrarDibujos();
+  try {
+    const crudo = almacen.getItem(PREFIJO_DIBUJOS + clave);
+    if (!crudo) return [];
+    const lista = JSON.parse(crudo) as unknown;
+    return Array.isArray(lista) ? lista.filter(esDibujo) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function guardarDibujos(clave: string, dibujos: Dibujo[]): void {
-  const mapa = leerMapa();
-  if (dibujos.length === 0) delete mapa[clave];
-  else mapa[clave] = dibujos;
-  localStorage.setItem(CLAVE, JSON.stringify(mapa));
+  migrarDibujos();
+  if (dibujos.length === 0) almacen.removeItem(PREFIJO_DIBUJOS + clave);
+  else almacen.setItem(PREFIJO_DIBUJOS + clave, JSON.stringify(dibujos));
 }
 
 // ── Indicadores ────────────────────────────────────────────────────────────
@@ -83,6 +109,14 @@ function normalizarIndicador(valor: unknown): IndicadorActivo | null {
     params,
     fuente: base.fuente && FUENTES.some((item) => item.id === crudo.fuente) ? crudo.fuente : base.fuente,
     estilos: normalizarEstilos(crudo, base.estilos),
+    ...(crudo.eje &&
+    typeof crudo.eje.min === "number" &&
+    typeof crudo.eje.max === "number" &&
+    Number.isFinite(crudo.eje.min) &&
+    Number.isFinite(crudo.eje.max) &&
+    crudo.eje.max > crudo.eje.min
+      ? { eje: { min: crudo.eje.min, max: crudo.eje.max } }
+      : {}),
     oculto: crudo.oculto === true,
   };
 }
@@ -119,7 +153,7 @@ function normalizarEstilos(
 
 function leerIndicadores(): Record<string, IndicadorActivo[]> {
   try {
-    const crudo = localStorage.getItem(CLAVE_INDICADORES);
+    const crudo = almacen.getItem(CLAVE_INDICADORES);
     if (!crudo) return {};
     const datos = JSON.parse(crudo) as Record<string, unknown>;
     if (!datos || typeof datos !== "object") return {};
@@ -138,9 +172,22 @@ function leerIndicadores(): Record<string, IndicadorActivo[]> {
  * Indicadores del usuario, comunes a todos los símbolos. Si aún no hay lista
  * común, se toma la que tenía el símbolo `migrarDesde` (o el que más tenga).
  */
-export function cargarIndicadores(migrarDesde?: string): IndicadorActivo[] {
+export function cargarIndicadores(migrarDesde?: string, panel = 0): IndicadorActivo[] {
+  // Los gráficos 2, 3 y 4 tienen su propia lista; la primera vez copian la del primero.
+  if (panel > 0) {
+    try {
+      const crudo = almacen.getItem(`${CLAVE_INDICADORES_GLOBALES}.p${panel}`);
+      if (crudo !== null) {
+        const lista = JSON.parse(crudo) as unknown;
+        if (Array.isArray(lista)) return lista.map(normalizarIndicador).filter((item): item is IndicadorActivo => item !== null);
+      }
+    } catch {
+      // Se usa la lista del primer gráfico.
+    }
+    return cargarIndicadores(migrarDesde);
+  }
   try {
-    const crudo = localStorage.getItem(CLAVE_INDICADORES_GLOBALES);
+    const crudo = almacen.getItem(CLAVE_INDICADORES_GLOBALES);
     if (crudo !== null) {
       const lista = JSON.parse(crudo) as unknown;
       if (!Array.isArray(lista)) return [];
@@ -155,8 +202,8 @@ export function cargarIndicadores(migrarDesde?: string): IndicadorActivo[] {
   return Object.values(antiguos).reduce<IndicadorActivo[]>((mayor, lista) => (lista.length > mayor.length ? lista : mayor), []);
 }
 
-export function guardarIndicadores(indicadores: IndicadorActivo[]): void {
-  localStorage.setItem(CLAVE_INDICADORES_GLOBALES, JSON.stringify(indicadores));
+export function guardarIndicadores(indicadores: IndicadorActivo[], panel = 0): void {
+  almacen.setItem(panel > 0 ? `${CLAVE_INDICADORES_GLOBALES}.p${panel}` : CLAVE_INDICADORES_GLOBALES, JSON.stringify(indicadores));
 }
 
 // ── Vista de cada gráfico (zoom y posición) ───────────────────────────────
@@ -180,7 +227,7 @@ export interface VistaGuardada {
 
 function leerVistas(): Record<string, VistaGuardada> {
   try {
-    const datos = JSON.parse(localStorage.getItem(CLAVE_VISTAS) ?? "{}") as Record<string, unknown>;
+    const datos = JSON.parse(almacen.getItem(CLAVE_VISTAS) ?? "{}") as Record<string, unknown>;
     const mapa: Record<string, VistaGuardada> = {};
     for (const [clave, valor] of Object.entries(datos ?? {})) {
       const vista = valor as Partial<VistaGuardada>;
@@ -209,7 +256,7 @@ export function cargarVista(clave: string): VistaGuardada | null {
 export function guardarVista(clave: string, vista: VistaGuardada): void {
   const mapa = leerVistas();
   mapa[clave] = vista;
-  localStorage.setItem(CLAVE_VISTAS, JSON.stringify(mapa));
+  almacen.setItem(CLAVE_VISTAS, JSON.stringify(mapa));
 }
 
 // ── Último gráfico abierto ────────────────────────────────────────────────
@@ -223,9 +270,11 @@ export type SesionGuardada = Pick<
   "ticker" | "temporalidad" | "tipo" | "escala" | "cuadricula" | "comparaciones"
 >;
 
-export function cargarSesion(): Partial<SesionGuardada> {
+export function cargarSesion(panel = 0): Partial<SesionGuardada> {
+  // Un gráfico nuevo de la cuadrícula empieza como el primero.
+  if (panel > 0 && almacen.getItem(`${CLAVE_SESION}.p${panel}`) === null) return cargarSesion();
   try {
-    const crudo = JSON.parse(localStorage.getItem(CLAVE_SESION) ?? "{}") as Partial<Record<keyof SesionGuardada, unknown>>;
+    const crudo = JSON.parse(almacen.getItem(panel > 0 ? `${CLAVE_SESION}.p${panel}` : CLAVE_SESION) ?? "{}") as Partial<Record<keyof SesionGuardada, unknown>>;
     const sesion: Partial<SesionGuardada> = {};
     if (typeof crudo.ticker === "string" && crudo.ticker.trim()) sesion.ticker = crudo.ticker;
     if (TEMPORALIDADES.some((item) => item.id === crudo.temporalidad)) sesion.temporalidad = crudo.temporalidad as TemporalidadId;
@@ -241,7 +290,7 @@ export function cargarSesion(): Partial<SesionGuardada> {
   }
 }
 
-export function guardarSesion(estado: EstadoGrafico): void {
+export function guardarSesion(estado: EstadoGrafico, panel = 0): void {
   const sesion: SesionGuardada = {
     ticker: estado.ticker,
     temporalidad: estado.temporalidad,
@@ -250,5 +299,5 @@ export function guardarSesion(estado: EstadoGrafico): void {
     cuadricula: estado.cuadricula,
     comparaciones: estado.comparaciones,
   };
-  localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
+  almacen.setItem(panel > 0 ? `${CLAVE_SESION}.p${panel}` : CLAVE_SESION, JSON.stringify(sesion));
 }

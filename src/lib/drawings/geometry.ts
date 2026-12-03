@@ -1,6 +1,7 @@
 import { GLIFOS_ICONO } from "@/data/tools";
+import { predeterminado } from "@/lib/drawings/predeterminados";
 import type { HerramientaId } from "@/types/chart";
-import type { Dibujo, EstiloDibujo, PuntoDibujo } from "@/types/drawing";
+import type { Dibujo, EstiloDibujo, NivelDibujo, PuntoDibujo } from "@/types/drawing";
 
 export interface XY {
   x: number;
@@ -125,6 +126,40 @@ export const NIVELES_ABANICO = [0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
 export const NIVELES_CIRCULOS = [0.382, 0.5, 0.618, 1, 1.618, 2.618] as const;
 export const NIVELES_GANN = [0.25, 0.382, 0.5, 0.618, 0.75] as const;
 
+/**
+ * Niveles por defecto de cada herramienta que los tiene (visibles y ocultos).
+ * El usuario puede activarlos, desactivarlos, cambiar su valor o su color.
+ */
+const NIVELES_DEFECTO: Partial<Record<HerramientaId, { valores: readonly number[]; ocultos: readonly number[] }>> = {
+  "fib-retracement": { valores: NIVELES_RETROCESO, ocultos: [1.272, 1.618, 2.618] },
+  "fib-extension": { valores: NIVELES_EXTENSION, ocultos: [0.382, 0.5, 1.272, 3.618] },
+  "fib-channel": { valores: NIVELES_RETROCESO, ocultos: [1.618, 2.618] },
+  "fib-fan": { valores: NIVELES_ABANICO, ocultos: [] },
+  "fib-circles": { valores: NIVELES_CIRCULOS, ocultos: [0.236, 0.786, 3.618] },
+  "fib-arcs": { valores: NIVELES_CIRCULOS, ocultos: [0.236, 0.786, 3.618] },
+  "gann-box": { valores: NIVELES_GANN, ocultos: [0.125, 0.875] },
+};
+
+export function tieneNiveles(tipo: HerramientaId): boolean {
+  return tipo in NIVELES_DEFECTO;
+}
+
+/** Lista completa de niveles para el editor (los del dibujo o los de por defecto). */
+export function nivelesEditables(dibujo: Pick<Dibujo, "tipo" | "niveles">): NivelDibujo[] {
+  if (dibujo.niveles && dibujo.niveles.length > 0) return dibujo.niveles;
+  const defecto = NIVELES_DEFECTO[dibujo.tipo];
+  if (!defecto) return [];
+  return [
+    ...defecto.valores.map((valor) => ({ valor, visible: true })),
+    ...defecto.ocultos.map((valor) => ({ valor, visible: false })),
+  ].sort((a, b) => a.valor - b.valor);
+}
+
+/** Niveles visibles de un dibujo, en orden. */
+export function nivelesDe(dibujo: Pick<Dibujo, "tipo" | "niveles">): NivelDibujo[] {
+  return nivelesEditables(dibujo).filter((nivel) => nivel.visible);
+}
+
 export function esHerramientaDibujo(id: HerramientaId): boolean {
   return DIBUJO.has(id);
 }
@@ -202,12 +237,15 @@ export function estiloInicial(tipo: HerramientaId): EstiloDibujo {
 }
 
 export function crearDibujo(tipo: HerramientaId, puntos: PuntoDibujo[], texto?: string): Dibujo {
+  // Si el usuario guardó un estilo predeterminado para esta herramienta, se usa.
+  const { estilo, ...opciones } = predeterminado(tipo) ?? {};
   return {
+    ...opciones,
     id: crypto.randomUUID(),
     tipo,
     puntos,
     texto,
-    estilo: estiloInicial(tipo),
+    estilo: { ...estiloInicial(tipo), ...estilo },
     bloqueado: false,
   };
 }
@@ -282,8 +320,8 @@ export function lineasHorquilla(tipo: HerramientaId, a: XY, b: XY, c: XY, ancho:
 }
 
 /** Rayos del abanico de Fibonacci: salen de A hacia la vertical de B, a cada nivel de precio. */
-export function rayosAbanicoFib(a: XY, b: XY): { hacia: XY; ratio: number }[] {
-  return NIVELES_ABANICO.map((ratio) => ({ hacia: { x: b.x, y: b.y + (a.y - b.y) * (1 - ratio) }, ratio }));
+export function rayosAbanicoFib(a: XY, b: XY, niveles: readonly number[] = NIVELES_ABANICO): { hacia: XY; ratio: number }[] {
+  return niveles.map((ratio) => ({ hacia: { x: b.x, y: b.y + (a.y - b.y) * (1 - ratio) }, ratio }));
 }
 
 /** Recta de regresión de los cierres entre A y B, con canal de ±2 desviaciones. */
@@ -379,12 +417,21 @@ function tocaCuerpo(
       return b ? distancia(x, y, a, b, "rayo") <= UMBRAL : cerca(x, y, a);
     case "trendline":
     case "trend-angle":
+      return b ? distanciaExtendida(dibujo, x, y, a, b) <= UMBRAL : cerca(x, y, a);
     case "measure":
-      return b ? distancia(x, y, a, b, "segmento") <= UMBRAL || (dibujo.tipo === "measure" && enRecta(x, y, a, b, UMBRAL)) : cerca(x, y, a);
+      return b ? distancia(x, y, a, b, "segmento") <= UMBRAL || enRecta(x, y, a, b, UMBRAL) : cerca(x, y, a);
     case "rectangle":
     case "ellipse":
     case "gann-box":
-      return b ? (dibujo.tipo === "ellipse" ? enElipse(x, y, a, b) : enRecta(x, y, a, b, UMBRAL)) : cerca(x, y, a);
+      if (!b) return cerca(x, y, a);
+      if (dibujo.tipo === "ellipse") return enElipse(x, y, a, b);
+      return enRecta(
+        x,
+        y,
+        { x: dibujo.extenderIzquierda ? 0 : Math.min(a.x, b.x), y: a.y },
+        { x: dibujo.extenderDerecha ? ancho : Math.max(a.x, b.x), y: b.y },
+        UMBRAL,
+      );
     case "channel":
       return tocaCanal(dibujo, a, b, c, x, y, proyectar);
     case "triangle":
@@ -404,6 +451,7 @@ function tocaCuerpo(
     case "extended":
       return b ? distancia(x, y, a, b, "recta") <= UMBRAL : cerca(x, y, a);
     case "info-line":
+      return b ? distanciaExtendida(dibujo, x, y, a, b) <= UMBRAL : cerca(x, y, a);
     case "arrow":
     case "price-range":
     case "date-range":
@@ -432,14 +480,14 @@ function tocaCuerpo(
       return b ? tocaZonas(a, b, x, y, alto) : cerca(x, y, a);
     case "fib-fan":
       return b
-        ? rayosAbanicoFib(a, b).some(({ hacia }) => distancia(x, y, a, extremoRayo(a, hacia, ancho, alto), "segmento") <= UMBRAL)
+        ? rayosAbanicoFib(a, b, nivelesDe(dibujo).map((n) => n.valor)).some(({ hacia }) => distancia(x, y, a, extremoRayo(a, hacia, ancho, alto), "segmento") <= UMBRAL)
         : cerca(x, y, a);
     case "fib-circles":
     case "fib-arcs": {
       if (!b) return cerca(x, y, a);
       const radio = Math.hypot(b.x - a.x, b.y - a.y);
       const d = Math.hypot(x - a.x, y - a.y);
-      return NIVELES_CIRCULOS.some((ratio) => Math.abs(d - radio * ratio) <= UMBRAL) || distancia(x, y, a, b, "segmento") <= UMBRAL;
+      return nivelesDe(dibujo).some(({ valor }) => Math.abs(d - radio * valor) <= UMBRAL) || distancia(x, y, a, b, "segmento") <= UMBRAL;
     }
     case "circle":
       return b ? Math.hypot(x - a.x, y - a.y) <= Math.hypot(b.x - a.x, b.y - a.y) + UMBRAL : cerca(x, y, a);
@@ -518,6 +566,18 @@ function tocaCuerpo(
   }
 }
 
+/** Distancia a una línea teniendo en cuenta si se prolonga a izquierda y/o derecha. */
+function distanciaExtendida(dibujo: Dibujo, x: number, y: number, a: XY, b: XY): number {
+  const izquierda = !!dibujo.extenderIzquierda;
+  const derecha = !!dibujo.extenderDerecha;
+  if (izquierda && derecha) return distancia(x, y, a, b, "recta");
+  // El extremo de la izquierda es el de menor x.
+  const [p, q] = a.x <= b.x ? [a, b] : [b, a];
+  if (derecha) return distancia(x, y, p, q, "rayo");
+  if (izquierda) return distancia(x, y, q, p, "rayo");
+  return distancia(x, y, a, b, "segmento");
+}
+
 function tocaPolilinea(puntos: XY[], x: number, y: number, umbral = UMBRAL): boolean {
   if (puntos.length === 1 && puntos[0]) return cerca(x, y, puntos[0]);
   for (let indice = 1; indice < puntos.length; indice += 1) {
@@ -574,16 +634,16 @@ function tocaFibra(
   const ancla = proyectar(origen);
   const fin = proyectar(destino);
   if (!ancla || !fin) return false;
-  const niveles = dibujo.tipo === "fib-extension" && tercero ? NIVELES_EXTENSION : NIVELES_RETROCESO;
-  const x1 = Math.min(ancla.x, fin.x);
-  for (const ratio of niveles) {
+  const x1 = dibujo.extenderIzquierda ? 0 : Math.min(ancla.x, fin.x);
+  const x2 = dibujo.extenderDerecha === false ? Math.max(ancla.x, fin.x) : ancho;
+  for (const { valor: ratio } of nivelesDe(dibujo)) {
     const precio =
       dibujo.tipo === "fib-extension" && tercero
         ? precioExtension(origen.price, destino.price, tercero.price, ratio)
         : precioRetroceso(origen.price, destino.price, ratio);
     const proy = proyectar({ time: origen.time, price: precio });
     if (!proy) continue;
-    if (Math.abs(y - proy.y) <= UMBRAL && x >= x1 - UMBRAL && x <= ancho) return true;
+    if (Math.abs(y - proy.y) <= UMBRAL && x >= x1 - UMBRAL && x <= x2 + UMBRAL) return true;
   }
   return false;
 }
@@ -607,8 +667,9 @@ function tocaPosicion(
 
 function enCajaTexto(dibujo: Dibujo, a: XY, x: number, y: number, globo = false): boolean {
   const texto = dibujo.texto?.length ? dibujo.texto : "Texto";
-  const ancho = Math.max(dibujo.tipo === "note" || globo ? 88 : 28, texto.length * 7.2);
-  const alto = dibujo.tipo === "note" || globo ? 36 : 18;
+  const escala = (dibujo.tamTexto ?? 12) / 12;
+  const ancho = Math.max(dibujo.tipo === "note" || globo ? 88 : 28, texto.length * 7.2 * escala);
+  const alto = (dibujo.tipo === "note" || globo ? 36 : 18) * escala;
   return x >= a.x - 4 && x <= a.x + ancho + 8 && y >= a.y - alto && y <= a.y + 6;
 }
 
@@ -641,7 +702,7 @@ function tocaCanalFib(
   const guia = dibujo.puntos[2];
   if (!origen || !medio || !guia) return distancia(x, y, a, b, "segmento") <= UMBRAL;
   const desplazamiento = guia.price - medio.price;
-  return NIVELES_RETROCESO.some((ratio) => {
+  return nivelesDe(dibujo).some(({ valor: ratio }) => {
     const p1 = proyectar({ time: origen.time, price: origen.price + desplazamiento * ratio });
     const p2 = proyectar({ time: medio.time, price: medio.price + desplazamiento * ratio });
     return p1 && p2 ? distancia(x, y, p1, p2, "segmento") <= UMBRAL : false;

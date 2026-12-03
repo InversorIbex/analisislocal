@@ -14,7 +14,31 @@ export interface EstiloDibujo {
   opacidad: number;
 }
 
-export interface Dibujo {
+/** Nivel de Fibonacci (o de otra herramienta con niveles) editable por el usuario. */
+export interface NivelDibujo {
+  valor: number;
+  visible: boolean;
+  color?: string;
+}
+
+/** Opciones de la ventana «Propiedades» de un dibujo. Todas son opcionales. */
+export interface OpcionesDibujo {
+  /** Prolongar la línea (o los niveles) hasta el borde izquierdo / derecho. */
+  extenderIzquierda?: boolean;
+  extenderDerecha?: boolean;
+  /** Etiquetas de precio en los extremos. */
+  mostrarPrecios?: boolean;
+  /** Globo con variación, %, velas y ángulo (líneas de tendencia). */
+  mostrarInfo?: boolean;
+  /** Relleno de las formas: color y opacidad (0–100). */
+  relleno?: { color: string; opacidad: number };
+  /** Tamaño de letra de textos y notas (px). */
+  tamTexto?: number;
+  /** Niveles de Fibonacci y similares. */
+  niveles?: NivelDibujo[];
+}
+
+export interface Dibujo extends OpcionesDibujo {
   id: string;
   tipo: HerramientaId;
   puntos: PuntoDibujo[];

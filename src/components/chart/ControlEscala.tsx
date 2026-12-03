@@ -7,13 +7,13 @@ const OPCIONES: { id: EscalaId; etiqueta: string; titulo: string }[] = [
   { id: "logarithmic", etiqueta: "Log", titulo: "Escala logarítmica" },
 ];
 
+/** Selector de escala del eje de precios, en la esquina inferior derecha (fila del eje de tiempo). */
 export function ControlEscala() {
   const { estado, cambiar } = useChartSession();
 
   return (
     <div
-      className="pointer-events-auto absolute right-1 z-20 flex min-w-[4.75rem] flex-col overflow-hidden rounded border border-tv-border shadow-lg"
-      style={{ top: "52%" }}
+      className="pointer-events-auto absolute right-1 bottom-1 z-20 flex h-[22px] overflow-hidden rounded border border-tv-border shadow-lg"
       data-escala={estado.escala}
     >
       {OPCIONES.map((opcion) => {
@@ -26,7 +26,7 @@ export function ControlEscala() {
             aria-pressed={activo}
             title={opcion.titulo}
             onClick={() => cambiar({ escala: opcion.id })}
-            className={`px-2 py-1.5 text-[12px] leading-none ${
+            className={`px-2 text-[11px] leading-none ${
               activo ? "bg-tv-accent font-semibold text-white" : "bg-tv-panel text-tv-muted hover:bg-tv-hover hover:text-tv-text"
             }`}
           >

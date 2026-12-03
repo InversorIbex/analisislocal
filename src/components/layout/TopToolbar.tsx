@@ -13,6 +13,16 @@ import {
   IconoRehacer,
   IconoTipo,
 } from "@/components/icons/Icons";
+import { abrirTusDatos } from "@/components/layout/Avisos";
+import { capturarGrafico } from "@/lib/captura";
+import { alternarRepeticion, useRepeticion } from "@/state/repeticion";
+import {
+  DISPOSICIONES,
+  fijarDisposicion,
+  fijarSincronizacion,
+  useDisposicion,
+  type DisposicionId,
+} from "@/state/disposicion";
 import { LogoSimbolo } from "@/components/symbol/LogoSimbolo";
 import { SymbolSearch } from "@/components/symbol/SymbolSearch";
 import { obtenerSimbolo, recordarSimbolo } from "@/data/symbols";
@@ -31,7 +41,7 @@ import {
   etiquetaTemporalidad,
 } from "@/types/chart";
 
-type MenuId = "tiempo" | "tipo" | "comparar" | "ajustes" | null;
+type MenuId = "tiempo" | "tipo" | "comparar" | "ajustes" | "disposicion" | null;
 
 const boton =
   "flex h-7 items-center justify-center gap-1 rounded px-2 text-[13px] text-tv-muted hover:bg-tv-hover hover:text-tv-text disabled:pointer-events-none disabled:opacity-30";
@@ -46,6 +56,8 @@ export function TopToolbar() {
   const [consultaComparar, setConsultaComparar] = useState("");
   const tema = useTema();
   const fondo = useFondo();
+  const [avisoCaptura, setAvisoCaptura] = useState<string | null>(null);
+  const repeticion = useRepeticion();
   const seguidos = useSeguimiento();
   const seguido = seguidos.includes(estado.ticker);
   const { resultados: sugerenciasBusqueda } = useBusquedaSimbolos(consultaComparar);
@@ -56,6 +68,8 @@ export function TopToolbar() {
   const tipoRef = useRef<HTMLDivElement>(null);
   const compararRef = useRef<HTMLDivElement>(null);
   const ajustesRef = useRef<HTMLDivElement>(null);
+  const disposicionRef = useRef<HTMLDivElement>(null);
+  const disposicion = useDisposicion();
 
   const cerrarMenu = useCallback(() => setMenu(null), []);
   useCerrarAlExterior(simboloRef, busqueda.abierta, sesion.cerrarBusqueda);
@@ -63,6 +77,7 @@ export function TopToolbar() {
   useCerrarAlExterior(tipoRef, menu === "tipo", cerrarMenu);
   useCerrarAlExterior(compararRef, menu === "comparar", cerrarMenu);
   useCerrarAlExterior(ajustesRef, menu === "ajustes", cerrarMenu);
+  useCerrarAlExterior(disposicionRef, menu === "disposicion", cerrarMenu);
 
   useEffect(() => {
     const sincronizar = () => setPantallaCompleta(Boolean(document.fullscreenElement));
@@ -274,6 +289,98 @@ export function TopToolbar() {
         >
           <IconoTema sol={tema === "oscuro"} />
         </button>
+        <div className="relative" ref={disposicionRef}>
+          <button
+            type="button"
+            aria-label="Varios gráficos"
+            title="Varios gráficos: elige cuántos ves a la vez y qué se sincroniza"
+            className={`${boton} ${disposicion.disposicion !== "1" ? "text-tv-accent" : ""}`}
+            onClick={() => abrir("disposicion")}
+          >
+            <IconoDisposicion id={disposicion.disposicion} />
+          </button>
+          {menu === "disposicion" && (
+            <div data-popup className="absolute top-full right-0 z-50 mt-1 w-64 rounded-md border border-tv-border bg-tv-panel py-2 shadow-2xl shadow-black/50">
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Gráficos a la vez</p>
+              <div className="flex gap-1 px-3 py-1">
+                {DISPOSICIONES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.nombre}
+                    aria-label={item.nombre}
+                    aria-pressed={disposicion.disposicion === item.id}
+                    onClick={() => fijarDisposicion(item.id)}
+                    className={`flex h-9 w-9 items-center justify-center rounded border ${
+                      disposicion.disposicion === item.id
+                        ? "border-tv-accent bg-tv-accent/15 text-tv-accent"
+                        : "border-tv-border text-tv-text hover:bg-tv-hover"
+                    }`}
+                  >
+                    <IconoDisposicion id={item.id} />
+                  </button>
+                ))}
+              </div>
+              <div className="mx-3 my-2 h-px bg-tv-border" />
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Sincronizar en todos</p>
+              {(
+                [
+                  ["sincSimbolo", "Símbolo"],
+                  ["sincTemporalidad", "Temporalidad"],
+                  ["sincCruz", "Cruz (misma fecha)"],
+                ] as const
+              ).map(([clave, texto]) => (
+                <label key={clave} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-tv-hover">
+                  <input
+                    type="checkbox"
+                    checked={disposicion[clave]}
+                    onChange={(evento) => fijarSincronizacion({ [clave]: evento.target.checked })}
+                    className="accent-tv-accent"
+                  />
+                  {texto}
+                </label>
+              ))}
+              <p className="px-3 pt-1 text-[11px] leading-4 text-tv-muted">
+                Pulsa en un gráfico para hacerlo activo: las barras de herramientas trabajan sobre él.
+              </p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label="Repetición"
+          title="Repetición: vuelve a una vela del pasado y avanza vela a vela"
+          aria-pressed={repeticion.activa}
+          className={`${boton} ${repeticion.activa ? "text-tv-accent" : ""}`}
+          onClick={alternarRepeticion}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 5v14l8-7zM12 5v14l8-7z" />
+          </svg>
+        </button>
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Captura del gráfico"
+            title="Captura del gráfico (se copia al portapapeles y se guarda como PNG)"
+            className={boton}
+            onClick={() => {
+              void capturarGrafico()
+                .then(setAvisoCaptura, (error: unknown) => setAvisoCaptura(error instanceof Error ? error.message : String(error)))
+                .finally(() => window.setTimeout(() => setAvisoCaptura(null), 4000));
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4Z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+          </button>
+          {avisoCaptura ? (
+            <div className="absolute top-full right-0 z-50 mt-1 w-[300px] rounded-md border border-tv-border bg-tv-panel px-3 py-2 text-[12px] break-all shadow-2xl shadow-black/50">
+              📷 {avisoCaptura}
+            </div>
+          ) : null}
+        </div>
         <div className="relative" ref={ajustesRef}>
           <button type="button" aria-label="Configuración del gráfico" title="Configuración del gráfico" className={boton} onClick={() => abrir("ajustes")}>
             <IconoEngranaje size={16} />
@@ -329,6 +436,17 @@ export function TopToolbar() {
                   />
                 ))}
               </div>
+              <div className="mx-3 my-2 h-px bg-tv-border" />
+              <button
+                type="button"
+                onClick={() => {
+                  setMenu(null);
+                  abrirTusDatos();
+                }}
+                className="flex w-full items-center px-3 py-1.5 text-left text-[13px] hover:bg-tv-hover"
+              >
+                Tus datos y copias de seguridad…
+              </button>
             </div>
           )}
         </div>
@@ -394,5 +512,22 @@ function MenuOpcion({
       <span className="flex flex-1 items-center gap-2">{children}</span>
       {activo ? <IconoCheck size={14} /> : <span className="w-4" />}
     </button>
+  );
+}
+
+/** Miniatura de cada disposición de gráficos. */
+function IconoDisposicion({ id }: { id: DisposicionId }) {
+  const trazos: Record<DisposicionId, string> = {
+    "1": "",
+    "2v": "M12 4v16",
+    "2h": "M4 12h16",
+    "3": "M12 4v16M12 12h8",
+    "4": "M12 4v16M4 12h16",
+  };
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      {trazos[id] ? <path d={trazos[id]} /> : null}
+    </svg>
   );
 }

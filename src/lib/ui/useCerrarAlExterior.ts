@@ -8,7 +8,10 @@ export function useCerrarAlExterior(
   useEffect(() => {
     if (!activo) return;
     const alPulsar = (evento: MouseEvent) => {
-      if (!ref.current?.contains(evento.target as Node)) cerrar();
+      const destino = evento.target as Element | null;
+      // Las ventanas en portal (fuera del árbol del botón) marcan su contenido con data-portal.
+      if (ref.current?.contains(destino) || destino?.closest?.("[data-portal]")) return;
+      cerrar();
     };
     const alTecla = (evento: KeyboardEvent) => {
       if (evento.key !== "Escape") return;

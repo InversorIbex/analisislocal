@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { filtrarSimbolos, type Pais, type Simbolo } from "@/data/symbols";
+import { filtrarSimbolos, normalizar, type Pais, type Simbolo, type TipoSimbolo } from "@/data/symbols";
 import { buscarEnMercado } from "@/lib/market/yahoo";
 
-export function useBusquedaSimbolos(consulta: string, pais?: Pais) {
-  const [resultados, setResultados] = useState<Simbolo[]>(() => filtrarSimbolos(consulta, pais));
+export function useBusquedaSimbolos(consulta: string, pais?: Pais, tipo?: TipoSimbolo) {
+  const [resultados, setResultados] = useState<Simbolo[]>(() => filtrarSimbolos(consulta, pais, tipo));
   const [buscando, setBuscando] = useState(false);
 
   useEffect(() => {
-    const locales = filtrarSimbolos(consulta, pais);
+    const locales = filtrarSimbolos(consulta, pais, tipo);
     setResultados(locales);
     const texto = consulta.trim();
     if (texto.length < 1) {
@@ -17,10 +17,10 @@ export function useBusquedaSimbolos(consulta: string, pais?: Pais) {
     const controlador = new AbortController();
     const espera = window.setTimeout(() => {
       setBuscando(true);
-      void buscarEnMercado(texto, pais, controlador.signal)
+      void buscarEnMercado(texto, pais, controlador.signal, tipo)
         .then((remotos) => {
           if (controlador.signal.aborted) return;
-          setResultados(unir(remotos, locales).slice(0, 50));
+          setResultados(unir(remotos, locales, texto).slice(0, 50));
         })
         .catch(() => {
           if (controlador.signal.aborted) return;
@@ -34,14 +34,22 @@ export function useBusquedaSimbolos(consulta: string, pais?: Pais) {
       window.clearTimeout(espera);
       controlador.abort();
     };
-  }, [consulta, pais]);
+  }, [consulta, pais, tipo]);
 
   return { resultados, buscando };
 }
 
-function unir(remotos: Simbolo[], locales: Simbolo[]): Simbolo[] {
+/**
+ * Orden: primero lo del catálogo cuyo ticker o nombre empieza por lo escrito
+ * («ibex35» → IBEX 35 antes que cualquier ETF), luego Yahoo y luego el resto del catálogo.
+ */
+function unir(remotos: Simbolo[], locales: Simbolo[], consulta: string): Simbolo[] {
+  const texto = normalizar(consulta);
+  const empieza = (simbolo: Simbolo) =>
+    normalizar(simbolo.ticker).startsWith(texto) || normalizar(simbolo.nombre).startsWith(texto);
   const mapa = new Map<string, Simbolo>();
-  for (const simbolo of remotos) mapa.set(simbolo.ticker, simbolo);
+  for (const simbolo of locales) if (empieza(simbolo)) mapa.set(simbolo.ticker, simbolo);
+  for (const simbolo of remotos) if (!mapa.has(simbolo.ticker)) mapa.set(simbolo.ticker, simbolo);
   for (const simbolo of locales) if (!mapa.has(simbolo.ticker)) mapa.set(simbolo.ticker, simbolo);
   return [...mapa.values()];
 }

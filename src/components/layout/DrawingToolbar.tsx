@@ -19,10 +19,11 @@ import {
   type DefinicionHerramienta,
 } from "@/data/tools";
 import { useChartSession } from "@/state/chartSession";
+import { alternarFavorita, useFavoritas } from "@/state/favoritas";
 import type { HerramientaId } from "@/types/chart";
 
 /** Tamaño de los iconos de la barra (los botones miden 38 px). */
-const ICONO = 22;
+const ICONO = 25;
 
 const ETIQUETA_IMAN = {
   off: "Imán desactivado",
@@ -56,7 +57,7 @@ export function DrawingToolbar() {
   };
 
   return (
-    <aside className="relative z-20 flex w-[52px] shrink-0 flex-col items-center gap-px border-r border-tv-border bg-tv-bg py-1">
+    <aside className="relative z-20 flex w-[60px] shrink-0 flex-col items-center gap-px border-r border-tv-border bg-tv-bg py-1">
       {HERRAMIENTAS_CURSOR.map((item) => (
         <BotonSimple
           key={item.id}
@@ -97,7 +98,7 @@ export function DrawingToolbar() {
             {abierto === grupo.id && (
               <ul
                 data-popup
-                className="absolute top-0 left-full z-40 max-h-[80vh] w-72 overflow-y-auto rounded-md border border-tv-border bg-tv-panel py-1 shadow-2xl shadow-black/50"
+                className="absolute top-0 left-full z-40 max-h-[80vh] w-80 overflow-y-auto rounded-md border border-tv-border bg-tv-panel py-1 shadow-2xl shadow-black/50"
               >
                 {grupo.secciones.map((seccion, indice) => (
                   <li key={seccion.nombre}>
@@ -218,37 +219,52 @@ function FilaFlyout({
   activo: boolean;
   onClick: () => void;
 }) {
+  const favoritas = useFavoritas();
+  const favorita = favoritas.includes(item.id);
   return (
-    <li>
+    <li className="group/fila relative">
       <button
         type="button"
         onClick={onClick}
-        className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] ${
+        className={`flex w-full items-center gap-3 px-3 py-2 text-left text-[14px] ${
           activo ? "bg-tv-hover text-tv-text" : "text-tv-text hover:bg-tv-hover"
         }`}
       >
-        <IconoHerramienta id={item.id} size={20} />
+        <IconoHerramienta id={item.id} size={22} />
         <span className="flex-1">{item.nombre}</span>
         {item.atajo ? <span className="text-[11px] text-tv-muted">{item.atajo}</span> : null}
+        <span className="w-6" />
+      </button>
+      <button
+        type="button"
+        aria-label={favorita ? "Quitar de favoritas" : "Añadir a la barra de favoritas"}
+        title={favorita ? "Quitar de favoritas" : "Añadir a la barra de favoritas"}
+        onClick={() => alternarFavorita(item.id)}
+        className={`absolute top-1/2 right-2 -translate-y-1/2 text-[15px] leading-none ${
+          favorita ? "text-[#f7c948]" : "text-tv-muted opacity-0 group-hover/fila:opacity-100 hover:text-[#f7c948]"
+        }`}
+      >
+        {favorita ? "★" : "☆"}
       </button>
     </li>
   );
 }
 
 function Separador() {
-  return <div className="my-1 h-px w-7 bg-tv-border" />;
+  return <div className="my-1 h-px w-8 bg-tv-border" />;
 }
 
 function Esquina() {
   return (
-    <svg width="7" height="7" viewBox="0 0 6 6" className="absolute right-0.5 bottom-0.5 text-tv-muted" aria-hidden="true">
+    <svg width="8" height="8" viewBox="0 0 6 6" className="absolute right-0.5 bottom-0.5 text-tv-muted" aria-hidden="true">
       <path d="M6 0v6H0" fill="currentColor" />
     </svg>
   );
 }
 
 function claseBoton(activo: boolean): string {
-  return `relative flex h-[38px] w-[38px] items-center justify-center rounded-md ${
+  // 44 px de alto si cabe; en pantallas bajas se encoge para que quepan todos los botones.
+  return `relative flex h-[clamp(30px,calc((100vh_-_120px)/18),44px)] w-[44px] shrink-0 items-center justify-center rounded-md ${
     activo ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
   }`;
 }

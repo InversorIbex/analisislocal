@@ -3,11 +3,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { escucharCambios, publicarCambio, suscribirDisposicion, leerDisposicion, useDisposicion } from "@/state/disposicion";
 import { ATAJOS_HERRAMIENTA } from "@/data/tools";
 import {
   cargarDibujos,
@@ -37,6 +40,10 @@ interface BusquedaSimbolo {
 export type AjustesIndicador = { modo: "nuevo"; indicador: IndicadorActivo } | { modo: "editar"; uid: string };
 
 interface ChartSessionValue {
+  /** Número del gráfico en la cuadrícula (0 = el primero). */
+  panel: number;
+  /** Es el gráfico al que van las barras de herramientas. */
+  esActivo: boolean;
   estado: EstadoGrafico;
   puedeDeshacer: boolean;
   puedeRehacer: boolean;
@@ -87,23 +94,82 @@ function igual(a: EstadoGrafico, b: EstadoGrafico): boolean {
 
 const ORDEN_IMAN: Iman[] = ["off", "weak", "strong"];
 
-export function ChartSessionProvider({ children }: { children: ReactNode }) {
+// ── Herramienta de dibujo, imán, etc.: comunes a todos los gráficos ──────────
+interface Herramientas {
+  herramienta: HerramientaId;
+  iman: Iman;
+  mantenerDibujo: boolean;
+  ocultarDibujos: boolean;
+}
+let herramientas: Herramientas = { herramienta: "crosshair", iman: "off", mantenerDibujo: false, ocultarDibujos: false };
+const oyentesHerramientas = new Set<() => void>();
+const suscribirHerramientas = (aviso: () => void) => {
+  oyentesHerramientas.add(aviso);
+  return () => {
+    oyentesHerramientas.delete(aviso);
+  };
+};
+function fijarHerramientas(cambios: Partial<Herramientas>) {
+  herramientas = { ...herramientas, ...cambios };
+  for (const aviso of oyentesHerramientas) aviso();
+}
+const setHerramienta = (herramienta: HerramientaId) => fijarHerramientas({ herramienta });
+const setMantenerDibujo = (mantenerDibujo: boolean) => fijarHerramientas({ mantenerDibujo });
+const setOcultarDibujos = (ocultarDibujos: boolean) => fijarHerramientas({ ocultarDibujos });
+const ciclarIman = () =>
+  fijarHerramientas({ iman: ORDEN_IMAN[(ORDEN_IMAN.indexOf(herramientas.iman) + 1) % ORDEN_IMAN.length] ?? "off" });
+
+// ── Dibujos compartidos: dos gráficos del mismo símbolo y temporalidad ven los mismos ──
+type OyenteDibujos = (origen: number, clave: string, dibujos: Dibujo[]) => void;
+const oyentesDibujos = new Set<OyenteDibujos>();
+
+// ── Sesión del gráfico activo, para las barras que están fuera de la cuadrícula ──
+const sesiones = new Map<number, ChartSessionValue>();
+const oyentesSesiones = new Set<() => void>();
+const suscribirSesiones = (aviso: () => void) => {
+  oyentesSesiones.add(aviso);
+  const dejar = suscribirDisposicion(aviso);
+  return () => {
+    oyentesSesiones.delete(aviso);
+    dejar();
+  };
+};
+function avisarSesiones() {
+  for (const aviso of oyentesSesiones) aviso();
+}
+function sesionActiva(): ChartSessionValue | null {
+  return sesiones.get(leerDisposicion().activo) ?? sesiones.get(0) ?? null;
+}
+
+/** Da a sus hijos la sesión del gráfico activo (no pinta nada hasta que haya uno). */
+export function SesionActiva({ children }: { children: ReactNode }) {
+  const valor = useSyncExternalStore(suscribirSesiones, sesionActiva, sesionActiva);
+  if (!valor) return null;
+  return <ChartSessionContext.Provider value={valor}>{children}</ChartSessionContext.Provider>;
+}
+
+export function ChartSessionProvider({ children, panel = 0 }: { children: ReactNode; panel?: number }) {
   // Se abre el último gráfico que tenías, con sus dibujos e indicadores.
   const [estado, setEstado] = useState<EstadoGrafico>(() => {
-    const inicial = { ...ESTADO_INICIAL, ...cargarSesion() };
+    const inicial = { ...ESTADO_INICIAL, ...cargarSesion(panel) };
     return {
       ...inicial,
       dibujos: cargarDibujos(claveDibujos(inicial.ticker, inicial.temporalidad)),
-      indicadores: cargarIndicadores(inicial.ticker),
+      indicadores: cargarIndicadores(inicial.ticker, panel),
     };
   });
+  const disposicion = useDisposicion();
+  const esActivo = disposicion.activo === panel;
+  const esActivoRef = useRef(esActivo);
+  esActivoRef.current = esActivo;
   const [ajustes, setAjustes] = useState<AjustesIndicador | null>(null);
   const [puedeDeshacer, setPuedeDeshacer] = useState(false);
   const [puedeRehacer, setPuedeRehacer] = useState(false);
-  const [herramienta, setHerramienta] = useState<HerramientaId>("crosshair");
-  const [iman, setIman] = useState<Iman>("off");
-  const [mantenerDibujo, setMantenerDibujo] = useState(false);
-  const [ocultarDibujos, setOcultarDibujos] = useState(false);
+  const { herramienta, iman, mantenerDibujo, ocultarDibujos } = useSyncExternalStore(
+    suscribirHerramientas,
+    () => herramientas,
+    () => herramientas,
+  );
   const [busqueda, setBusqueda] = useState<BusquedaSimbolo>({ abierta: false, texto: "" });
 
   const presenteRef = useRef(estado);
@@ -207,10 +273,6 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
     setPuedeRehacer(futuro.current.length > 0);
   }, []);
 
-  const ciclarIman = useCallback(() => {
-    setIman((actual) => ORDEN_IMAN[(ORDEN_IMAN.indexOf(actual) + 1) % ORDEN_IMAN.length] ?? "off");
-  }, []);
-
   const anadirDibujo = useCallback(
     (dibujo: Dibujo) => {
       const actual = presenteRef.current;
@@ -281,10 +343,55 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   useEffect(() => {
-    guardarDibujos(claveDibujos(estado.ticker, estado.temporalidad), estado.dibujos);
-    guardarIndicadores(estado.indicadores);
-    guardarSesion(estado);
-  }, [estado]);
+    const clave = claveDibujos(estado.ticker, estado.temporalidad);
+    guardarDibujos(clave, estado.dibujos);
+    for (const oyente of oyentesDibujos) oyente(panel, clave, estado.dibujos);
+    guardarIndicadores(estado.indicadores, panel);
+    guardarSesion(estado, panel);
+  }, [estado, panel]);
+
+  // Si otro gráfico con el mismo símbolo y temporalidad cambia sus dibujos, se copian aquí.
+  useEffect(() => {
+    const oyente: OyenteDibujos = (origen, clave, dibujos) => {
+      const actual = presenteRef.current;
+      if (origen === panel || clave !== claveDibujos(actual.ticker, actual.temporalidad)) return;
+      if (JSON.stringify(actual.dibujos) === JSON.stringify(dibujos)) return;
+      const siguiente = { ...actual, dibujos };
+      presenteRef.current = siguiente;
+      setEstado(siguiente);
+    };
+    oyentesDibujos.add(oyente);
+    return () => {
+      oyentesDibujos.delete(oyente);
+    };
+  }, [panel]);
+
+  // Sincronización: el gráfico activo avisa de su símbolo y temporalidad…
+  useEffect(() => {
+    if (!esActivo) return;
+    publicarCambio({
+      origen: panel,
+      ticker: disposicion.sincSimbolo ? estado.ticker : undefined,
+      temporalidad: disposicion.sincTemporalidad ? estado.temporalidad : undefined,
+    });
+  }, [esActivo, panel, estado.ticker, estado.temporalidad, disposicion.sincSimbolo, disposicion.sincTemporalidad]);
+
+  // …y los demás lo siguen.
+  useEffect(
+    () =>
+      escucharCambios((cambio) => {
+        if (cambio.origen === panel) return;
+        const actual = presenteRef.current;
+        const parcial: Partial<EstadoGrafico> = {};
+        if (cambio.ticker && cambio.ticker !== actual.ticker) {
+          parcial.ticker = cambio.ticker;
+          parcial.comparaciones = actual.comparaciones.filter((item) => item !== cambio.ticker);
+        }
+        if (cambio.temporalidad && cambio.temporalidad !== actual.temporalidad) parcial.temporalidad = cambio.temporalidad;
+        if (Object.keys(parcial).length > 0) aplicar(parcial);
+      }),
+    [panel, aplicar],
+  );
 
   const abrirBusqueda = useCallback((texto = "") => {
     setBusqueda({ abierta: true, texto });
@@ -296,6 +403,8 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const alTecla = (evento: KeyboardEvent) => {
+      // Con varios gráficos, el teclado es solo para el activo.
+      if (!esActivoRef.current) return;
       const destino = evento.target as HTMLElement | null;
       const escribe = destino?.tagName === "INPUT" || destino?.tagName === "TEXTAREA";
       const tecla = evento.key.toLowerCase();
@@ -342,6 +451,8 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
 
   const valor = useMemo<ChartSessionValue>(
     () => ({
+      panel,
+      esActivo,
       estado,
       puedeDeshacer,
       puedeRehacer,
@@ -375,6 +486,8 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       cerrarAjustes,
     }),
     [
+      panel,
+      esActivo,
       estado,
       puedeDeshacer,
       puedeRehacer,
@@ -389,7 +502,6 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       quitarComparacion,
       deshacer,
       rehacer,
-      ciclarIman,
       abrirBusqueda,
       cerrarBusqueda,
       anadirDibujo,
@@ -404,6 +516,19 @@ export function ChartSessionProvider({ children }: { children: ReactNode }) {
       abrirAjustes,
       cerrarAjustes,
     ],
+  );
+
+  // Se apunta para que las barras de fuera de la cuadrícula puedan usarla si es la activa.
+  useLayoutEffect(() => {
+    sesiones.set(panel, valor);
+    avisarSesiones();
+  }, [panel, valor]);
+  useLayoutEffect(
+    () => () => {
+      sesiones.delete(panel);
+      avisarSesiones();
+    },
+    [panel],
   );
 
   return <ChartSessionContext.Provider value={valor}>{children}</ChartSessionContext.Provider>;

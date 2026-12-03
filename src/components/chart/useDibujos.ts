@@ -52,6 +52,7 @@ export interface IndicadorBajo {
 export type MenuContexto =
   | { tipo: "dibujo"; id: string; x: number; y: number }
   | { tipo: "indicador"; uid: string; linea: string; x: number; y: number }
+  | { tipo: "grafico"; punto: PuntoDibujo; x: number; y: number }
   | { tipo: "escala"; x: number; y: number };
 
 interface Arrastre {
@@ -80,6 +81,7 @@ export function useDibujos({
   puenteRef,
   indicadorEn,
   onAjustesIndicador,
+  onPropiedades,
 }: {
   contenedorRef: RefObject<HTMLDivElement | null>;
   serieRef: RefObject<ISeriesApi<SeriesType> | null>;
@@ -88,8 +90,11 @@ export function useDibujos({
   /** Línea de indicador bajo unas coordenadas de pantalla, si la hay. */
   indicadorEn: RefObject<(clientX: number, clientY: number) => IndicadorBajo | null>;
   onAjustesIndicador: (uid: string) => void;
+  /** Abre la ventana «Propiedades» de un dibujo. */
+  onPropiedades: (id: string) => void;
 }) {
   const {
+    esActivo,
     estado,
     herramienta,
     setHerramienta,
@@ -110,6 +115,8 @@ export function useDibujos({
   if (capaRef.current === null) capaRef.current = new CapaDibujos();
   const serieAdjunta = useRef<ISeriesApi<SeriesType> | null>(null);
   const dibujosRef = useRef(estado.dibujos);
+  const esActivoRef = useRef(esActivo);
+  esActivoRef.current = esActivo;
   const herramientaRef = useRef(herramienta);
   const imanRef = useRef(iman);
   const mantenerRef = useRef(mantenerDibujo);
@@ -134,6 +141,8 @@ export function useDibujos({
   const zoomRef = useRef<{ x: number; desde: PuntoDibujo; hasta: PuntoDibujo } | null>(null);
   const ajustesIndicadorRef = useRef(onAjustesIndicador);
   ajustesIndicadorRef.current = onAjustesIndicador;
+  const propiedadesRef = useRef(onPropiedades);
+  propiedadesRef.current = onPropiedades;
   const [puedePegar, setPuedePegar] = useState(false);
   const anadirRef = useRef(anadirDibujo);
   const actualizarRef = useRef(actualizarDibujo);
@@ -473,6 +482,13 @@ export function useDibujos({
           return true;
         }
       }
+      // Doble clic sobre cualquier otro dibujo: su ventana de propiedades.
+      if (dibujo && doble) {
+        barraPendienteRef.current = null;
+        propiedadesRef.current(dibujo.id);
+        refrescar();
+        return true;
+      }
       const clonar = (evento.ctrlKey || evento.metaKey) && impacto.parte === "cuerpo";
       if (dibujo && (clonar || !dibujo.bloqueado)) {
         const originales = dibujo.puntos.map((punto) => ({ ...punto }));
@@ -630,7 +646,7 @@ export function useDibujos({
       trazoLibreRef.current = null;
       ultimoTrazoRef.current = null;
       if (trazoLibre.puntos.length >= 2) {
-        const dibujo = { ...trazoLibre, id: crypto.randomUUID(), estilo: estiloInicial(trazoLibre.tipo) };
+        const dibujo = { ...trazoLibre, id: crypto.randomUUID() };
         dibujosRef.current = [...dibujosRef.current, dibujo];
         anadirRef.current(dibujo);
         soltarHerramienta();
@@ -704,7 +720,17 @@ export function useDibujos({
         setMenu(siguiente);
         return;
       }
-      cerrarMenu();
+      // Zona vacía del gráfico: alerta o línea horizontal en ese precio.
+      const punto = capa.leer(coords.x, coords.y);
+      if (!punto) {
+        cerrarMenu();
+        return;
+      }
+      cancelarColocacion();
+      cerrarBarra();
+      const siguiente: MenuContexto = { tipo: "grafico", punto, x: evento.clientX, y: evento.clientY };
+      menuRef.current = siguiente;
+      setMenu(siguiente);
       return;
     }
     cancelarColocacion();
@@ -748,6 +774,8 @@ export function useDibujos({
   };
 
   const procesarTecla = (evento: KeyboardEvent) => {
+    // Con varios gráficos, el teclado (copiar, pegar, borrar…) es solo para el activo.
+    if (!esActivoRef.current) return;
     const destino = evento.target as HTMLElement | null;
     const escribe = destino?.tagName === "INPUT" || destino?.tagName === "TEXTAREA";
     if ((evento.ctrlKey || evento.metaKey) && !escribe && (evento.key === "c" || evento.key === "C")) {

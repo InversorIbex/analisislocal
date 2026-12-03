@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permisos de la ventana principal de VistaLocal",
   "windows": ["main"],
-  "permissions": ["core:default", "opener:default"]
+  "permissions": ["core:default", "core:window:allow-destroy", "opener:default", "notification:default"]
 }

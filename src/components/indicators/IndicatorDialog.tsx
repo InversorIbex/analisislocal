@@ -9,13 +9,15 @@ import {
 } from "@/data/indicators";
 import { IconoBuscar, IconoCerrar, IconoEstrella } from "@/components/icons/Icons";
 import { useChartSession } from "@/state/chartSession";
+import { borrarPlantilla, guardarPlantilla, indicadoresDe, usePlantillas } from "@/state/plantillas";
+import { nombreCortoIndicador, resumenIndicador } from "@/data/indicators";
 
 export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
   const entradaRef = useRef<HTMLInputElement>(null);
   const [consulta, setConsulta] = useState("");
-  const [categoria, setCategoria] = useState<CategoriaIndicador | "favoritos">("favoritos");
+  const [categoria, setCategoria] = useState<CategoriaIndicador | "favoritos" | "plantillas">("favoritos");
   const [favoritos, setFavoritos] = useState<string[]>(() => leerFavoritos());
-  const { estado, abrirAjustes } = useChartSession();
+  const { estado, abrirAjustes, cambiar } = useChartSession();
 
   useEffect(() => {
     entradaRef.current?.focus();
@@ -41,6 +43,7 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
       );
     }
     if (categoria === "favoritos") return INDICADORES.filter((indicador) => favoritos.includes(indicador.id));
+    if (categoria === "plantillas") return [];
     return INDICADORES.filter((indicador) => indicador.categoria === categoria);
   }, [categoria, consulta, favoritos]);
 
@@ -103,6 +106,19 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                 {item.etiqueta}
               </button>
             ))}
+            <div className="mx-4 my-2 h-px bg-tv-border" />
+            <button
+              type="button"
+              onClick={() => {
+                setCategoria("plantillas");
+                setConsulta("");
+              }}
+              className={`flex h-8 w-full items-center px-4 text-left text-[13px] ${
+                !consulta && categoria === "plantillas" ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
+              }`}
+            >
+              Plantillas
+            </button>
           </nav>
           <section className="flex min-w-0 flex-1 flex-col">
             <div className="relative border-b border-tv-border p-3">
@@ -118,6 +134,14 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                 className="h-9 w-full rounded bg-tv-bg pr-3 pl-9 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
               />
             </div>
+            {categoria === "plantillas" && !consulta ? (
+              <Plantillas
+                onAplicar={(indicadores, sustituir) => {
+                  cambiar({ indicadores: sustituir ? indicadores : [...estado.indicadores, ...indicadores] });
+                  onCerrar();
+                }}
+              />
+            ) : (
             <ul className="min-h-0 flex-1 overflow-y-auto py-1">
               {lista.length === 0 ? (
                 <li className="px-4 py-8 text-center text-[13px] text-tv-muted">
@@ -169,6 +193,7 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                 })
               )}
             </ul>
+            )}
           </section>
         </div>
         <footer className="shrink-0 border-t border-tv-border px-4 py-2 text-[12px] text-tv-muted">
@@ -177,6 +202,67 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
           gráfico.
         </footer>
       </div>
+    </div>
+  );
+}
+
+/** Guardar los indicadores actuales como plantilla y aplicar las guardadas. */
+function Plantillas({ onAplicar }: { onAplicar: (indicadores: ReturnType<typeof indicadoresDe>, sustituir: boolean) => void }) {
+  const { estado } = useChartSession();
+  const plantillas = usePlantillas();
+  const [nombre, setNombre] = useState("");
+  const boton = "rounded border border-tv-border px-2 py-1 text-[12px] hover:bg-tv-hover disabled:opacity-40";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <form
+        className="flex items-center gap-2 border-b border-tv-border p-3"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          guardarPlantilla(nombre, estado.indicadores);
+          setNombre("");
+        }}
+      >
+        <input
+          value={nombre}
+          onChange={(evento) => setNombre(evento.target.value)}
+          onKeyDown={(evento) => evento.stopPropagation()}
+          placeholder="Nombre, p. ej. «Mi set de swing»"
+          className="h-8 min-w-0 flex-1 rounded bg-tv-bg px-2 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
+        />
+        <button
+          type="submit"
+          disabled={!nombre.trim() || estado.indicadores.length === 0}
+          className="rounded bg-tv-accent px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
+        >
+          Guardar los {estado.indicadores.length} actuales
+        </button>
+      </form>
+      <ul className="min-h-0 flex-1 overflow-y-auto py-1">
+        {plantillas.length === 0 ? (
+          <li className="px-4 py-8 text-center text-[13px] text-tv-muted">
+            Aún no tienes plantillas. Pon los indicadores que uses juntos y guárdalos aquí con un nombre.
+          </li>
+        ) : null}
+        {plantillas.map((plantilla) => (
+          <li key={plantilla.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-tv-hover">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px]">{plantilla.nombre}</p>
+              <p className="truncate text-[12px] text-tv-muted">
+                {plantilla.indicadores.map((item) => `${nombreCortoIndicador(item.tipo)} ${resumenIndicador(item)}`.trim()).join(" · ")}
+              </p>
+            </div>
+            <button type="button" className={boton} onClick={() => onAplicar(indicadoresDe(plantilla), true)} title="Sustituye los indicadores del gráfico">
+              Aplicar
+            </button>
+            <button type="button" className={boton} onClick={() => onAplicar(indicadoresDe(plantilla), false)} title="Los añade a los que ya tienes">
+              Añadir
+            </button>
+            <button type="button" aria-label={`Borrar ${plantilla.nombre}`} className="text-tv-muted hover:text-tv-down" onClick={() => borrarPlantilla(plantilla.id)}>
+              <IconoCerrar size={14} />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { almacen } from "@/lib/almacen";
 import { useSyncExternalStore } from "react";
 import type { TemporalidadId } from "@/types/chart";
 
@@ -22,7 +23,7 @@ const CLAVE = "vistalocal.autoactualizar";
 
 function leerActiva(): boolean {
   try {
-    return localStorage.getItem(CLAVE) !== "0";
+    return almacen.getItem(CLAVE) !== "0";
   } catch {
     return true;
   }
@@ -61,7 +62,7 @@ export function publicarActualizacion(parcial: Partial<EstadoActualizacion>) {
 export function alternarActualizacion() {
   const activa = !estado.activa;
   try {
-    localStorage.setItem(CLAVE, activa ? "1" : "0");
+    almacen.setItem(CLAVE, activa ? "1" : "0");
   } catch {
     // Sin almacenamiento: el cambio dura solo esta sesión.
   }

@@ -121,6 +121,8 @@ export interface IndicadorActivo {
   fuente?: FuentePrecio;
   /** Estilo de cada línea del indicador (clave = id de la línea, p. ej. "superior", "senal"). */
   estilos: Record<string, EstiloLineaIndicador>;
+  /** Eje vertical fijo del panel (osciladores). Sin él, la escala se ajusta sola a los datos. */
+  eje?: { min: number; max: number };
   oculto?: boolean;
 }
 
