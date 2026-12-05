@@ -2,8 +2,9 @@
 #
 # Cómo publicar una versión:
 #   1. Sube la versión en package.json, src-tauri/tauri.conf.json y src-tauri/Cargo.toml.
-#   2. git tag v0.2.0 && git push origin v0.2.0
-#   3. Espera a que termine (unos 15 min): la release se publica sola con los instaladores.
+#   2. Escribe las notas en notas/vX.Y.Z.md (un apartado desplegable por idioma).
+#   3. git tag v0.2.0 && git push origin v0.2.0
+#   4. Espera a que termine (unos 15 min): la release se publica sola con los instaladores.
 #
 # También se puede lanzar a mano desde la pestaña Actions («Run workflow»).
 name: Publicar versión
@@ -57,23 +58,26 @@ jobs:
 
       - run: npm ci
 
+      # Notas de la versión: notas/<tag>.md (p. ej. notas/v0.5.0.md), con un apartado por idioma.
+      - name: Notas de la versión
+        id: notas
+        shell: bash
+        run: |
+          f="notas/${GITHUB_REF_NAME}.md"
+          {
+            echo 'texto<<FIN_NOTAS'
+            if [ -f "$f" ]; then cat "$f"; else echo "Instaladores para Windows, macOS y Linux. Ver el README para instalarlos."; fi
+            echo
+            echo 'FIN_NOTAS'
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
           releaseName: VistaLocal v__VERSION__
-          releaseBody: |
-            ## Descarga
-
-            | Sistema | Archivo |
-            |---|---|
-            | 🪟 Windows 10/11 | `VistaLocal_*_x64-setup.exe` (recomendado) o `.msi` |
-            | 🍎 macOS (Intel y Apple Silicon) | `VistaLocal_*_universal.dmg` |
-            | 🐧 Linux | `.AppImage` (cualquier distribución), `.deb` (Ubuntu/Debian) o `.rpm` (Fedora) |
-
-            La app no está firmada digitalmente: la primera vez Windows o macOS mostrarán un aviso.
-            En el [README](https://github.com/${{ github.repository }}#-instalación) se explica cómo abrirla.
+          releaseBody: ${{ steps.notas.outputs.texto }}
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
