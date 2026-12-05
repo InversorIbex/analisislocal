@@ -4,6 +4,8 @@ import { nombreHerramienta } from "@/data/tools";
 import { useChartSession } from "@/state/chartSession";
 import { fijarPosicionFavoritas, useFavoritas, usePosicionFavoritas } from "@/state/favoritas";
 
+import { tr } from "@/i18n";
+
 /**
  * Barra flotante con las herramientas favoritas (las marcadas con ★ en los
  * desplegables de la izquierda). Se arrastra por el asa de la izquierda y
@@ -48,7 +50,7 @@ export function BarraFavoritas() {
       onPointerDown={(evento) => evento.stopPropagation()}
     >
       <span
-        title="Arrastra para mover la barra"
+        title={tr("Arrastra para mover la barra")}
         onPointerDown={arrastrar}
         className="flex h-8 w-3 cursor-grab items-center justify-center text-tv-muted"
       >

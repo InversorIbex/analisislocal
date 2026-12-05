@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { isTauri } from "@tauri-apps/api/core";
 import { iniciarAlmacen, volcar } from "@/lib/almacen";
+import { cargarIdioma } from "@/i18n";
 import "./index.css";
 
 /**
@@ -10,6 +11,7 @@ import "./index.css";
  */
 async function arrancar() {
   await iniciarAlmacen();
+  await cargarIdioma();
   await import("./state/tema");
   const { default: App } = await import("./App");
 
@@ -17,8 +19,12 @@ async function arrancar() {
   window.addEventListener("pagehide", () => void volcar());
   if (isTauri()) {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    await getCurrentWindow().onCloseRequested(async () => {
+    const { escucharSalida, esconderEnBandeja } = await import("@/lib/tauri/bandeja");
+    await escucharSalida();
+    await getCurrentWindow().onCloseRequested(async (evento) => {
       await volcar();
+      // Con alertas activas la ventana se esconde en la bandeja en vez de cerrarse.
+      if (await esconderEnBandeja()) evento.preventDefault();
     });
   }
 

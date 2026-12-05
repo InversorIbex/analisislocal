@@ -3,7 +3,7 @@
 # Cómo publicar una versión:
 #   1. Sube la versión en package.json, src-tauri/tauri.conf.json y src-tauri/Cargo.toml.
 #   2. git tag v0.2.0 && git push origin v0.2.0
-#   3. Espera a que termine (unos 15 min) y publica el borrador en GitHub → Releases.
+#   3. Espera a que termine (unos 15 min): la release se publica sola con los instaladores.
 #
 # También se puede lanzar a mano desde la pestaña Actions («Run workflow»).
 name: Publicar versión
@@ -74,6 +74,6 @@ jobs:
 
             La app no está firmada digitalmente: la primera vez Windows o macOS mostrarán un aviso.
             En el [README](https://github.com/${{ github.repository }}#-instalación) se explica cómo abrirla.
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

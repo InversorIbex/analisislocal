@@ -203,6 +203,25 @@ export function vwap(velas: Vela[]): (number | null)[] {
   return salida;
 }
 
+/** VWAP anclado: precio medio ponderado por volumen desde la vela `desde` (sin reiniciarse cada día). */
+export function vwapAnclado(velas: readonly Vela[], desde: number): (number | null)[] {
+  const salida: (number | null)[] = velas.map(() => null);
+  let precio = 0;
+  let volumen = 0;
+  // Sin volumen (algunos índices y divisas) cada vela pesa lo mismo.
+  const conVolumen = velas.slice(Math.max(0, desde)).some((vela) => vela.volume > 0);
+  for (let i = Math.max(0, desde); i < velas.length; i += 1) {
+    const vela = velas[i]!;
+    const tipico = (vela.high + vela.low + vela.close) / 3;
+    const peso = conVolumen ? vela.volume : 1;
+    if (peso <= 0 && volumen === 0) continue;
+    precio += tipico * peso;
+    volumen += peso;
+    salida[i] = precio / volumen;
+  }
+  return salida;
+}
+
 export function supertrend(velas: Vela[], periodo = 10, multiplicador = 3) {
   const rangos = atr(velas, periodo);
   const salida: { valor: number | null; alcista: boolean }[] = velas.map(() => ({ valor: null, alcista: true }));
@@ -506,4 +525,280 @@ export function pivotes(velas: Vela[]) {
     salida.s3.push(previo.bajo - 2 * (previo.alto - p));
   }
   return salida;
+}
+
+// ── Indicadores avanzados (v0.5) ─────────────────────────────────────────
+
+type Serie = readonly (number | null)[];
+
+/** Aplica una función de números a la parte de la serie que ya tiene valores (desde el primer no nulo). */
+function sobreValidos(valores: Serie, calcular: (numeros: number[]) => (number | null)[]): (number | null)[] {
+  const desde = valores.findIndex((valor) => valor != null);
+  const salida: (number | null)[] = valores.map(() => null);
+  if (desde < 0) return salida;
+  const tramo = calcular(valores.slice(desde).map((valor) => valor ?? 0));
+  tramo.forEach((valor, indice) => {
+    salida[desde + indice] = valores[desde + indice] == null ? null : valor;
+  });
+  return salida;
+}
+
+/** Media simple de una serie que puede empezar con huecos (p. ej. la media del RSI). */
+export function smaSerie(valores: Serie, periodo: number): (number | null)[] {
+  return sobreValidos(valores, (numeros) => sma(numeros, periodo));
+}
+
+export function emaSerie(valores: Serie, periodo: number): (number | null)[] {
+  return sobreValidos(valores, (numeros) => ema(numeros, periodo));
+}
+
+/** Media ponderada lineal (más peso a lo reciente). */
+export function wma(valores: Serie, periodo: number): (number | null)[] {
+  const salida: (number | null)[] = valores.map(() => null);
+  const divisor = (periodo * (periodo + 1)) / 2;
+  for (let i = periodo - 1; i < valores.length; i += 1) {
+    let suma = 0;
+    let completo = true;
+    for (let j = 0; j < periodo; j += 1) {
+      const valor = valores[i - j];
+      if (valor == null) {
+        completo = false;
+        break;
+      }
+      suma += valor * (periodo - j);
+    }
+    if (completo) salida[i] = suma / divisor;
+  }
+  return salida;
+}
+
+/** Media de Hull: muy rápida y suave. */
+export function hma(valores: number[], periodo: number): (number | null)[] {
+  // Como en TradingView: mitad y raíz truncadas.
+  const mitad = wma(valores, Math.max(1, Math.floor(periodo / 2)));
+  const entera = wma(valores, periodo);
+  const diferencia = valores.map((_, i) => {
+    const a = mitad[i];
+    const b = entera[i];
+    return a == null || b == null ? null : 2 * a - b;
+  });
+  return wma(diferencia, Math.max(1, Math.floor(Math.sqrt(periodo))));
+}
+
+export function dema(valores: number[], periodo: number): (number | null)[] {
+  const e1 = ema(valores, periodo);
+  const e2 = emaSerie(e1, periodo);
+  return e1.map((a, i) => (a == null || e2[i] == null ? null : 2 * a - (e2[i] as number)));
+}
+
+export function tema(valores: number[], periodo: number): (number | null)[] {
+  const e1 = ema(valores, periodo);
+  const e2 = emaSerie(e1, periodo);
+  const e3 = emaSerie(e2, periodo);
+  return e1.map((a, i) => {
+    const b = e2[i];
+    const c = e3[i];
+    return a == null || b == null || c == null ? null : 3 * a - 3 * b + c;
+  });
+}
+
+/** Estocástico aplicado al RSI (0–100), con %K y %D suavizados. */
+export function stochRsi(cierres: number[], periodoRsi = 14, periodoStoch = 14, suaveK = 3, suaveD = 3) {
+  const base = rsi(cierres, periodoRsi);
+  const crudo: (number | null)[] = base.map((valor, i) => {
+    if (valor == null || i < periodoStoch - 1) return null;
+    let maximo = -Infinity;
+    let minimo = Infinity;
+    for (let j = i - periodoStoch + 1; j <= i; j += 1) {
+      const v = base[j];
+      if (v == null) return null;
+      maximo = Math.max(maximo, v);
+      minimo = Math.min(minimo, v);
+    }
+    return maximo === minimo ? 50 : ((valor - minimo) / (maximo - minimo)) * 100;
+  });
+  const k = smaSerie(crudo, suaveK);
+  const d = smaSerie(k, suaveD);
+  return { k, d };
+}
+
+/** Aroon: cuánto hace del máximo / mínimo de las últimas N velas (100 = ahora mismo). */
+export function aroon(velas: Vela[], periodo = 25) {
+  const arriba: (number | null)[] = velas.map(() => null);
+  const abajo: (number | null)[] = velas.map(() => null);
+  for (let i = periodo; i < velas.length; i += 1) {
+    let iMax = i;
+    let iMin = i;
+    for (let j = i - periodo; j <= i; j += 1) {
+      if (velas[j]!.high >= velas[iMax]!.high) iMax = j;
+      if (velas[j]!.low <= velas[iMin]!.low) iMin = j;
+    }
+    arriba[i] = (100 * (periodo - (i - iMax))) / periodo;
+    abajo[i] = (100 * (periodo - (i - iMin))) / periodo;
+  }
+  return { arriba, abajo };
+}
+
+/** Chaikin Money Flow: presión compradora (+) o vendedora (−) ponderada por volumen. */
+export function cmf(velas: Vela[], periodo = 20): (number | null)[] {
+  const flujo = velas.map((vela) => {
+    const rango = vela.high - vela.low;
+    return rango > 0 ? (((vela.close - vela.low) - (vela.high - vela.close)) / rango) * vela.volume : 0;
+  });
+  const salida: (number | null)[] = velas.map(() => null);
+  let sumaFlujo = 0;
+  let sumaVolumen = 0;
+  for (let i = 0; i < velas.length; i += 1) {
+    sumaFlujo += flujo[i] ?? 0;
+    sumaVolumen += velas[i]!.volume;
+    if (i >= periodo) {
+      sumaFlujo -= flujo[i - periodo] ?? 0;
+      sumaVolumen -= velas[i - periodo]!.volume;
+    }
+    if (i >= periodo - 1) salida[i] = sumaVolumen > 0 ? sumaFlujo / sumaVolumen : 0;
+  }
+  return salida;
+}
+
+/** Valor al final de la ventana de la recta de regresión de los últimos N valores. */
+function regresionFinal(valores: Serie, periodo: number): (number | null)[] {
+  const salida: (number | null)[] = valores.map(() => null);
+  const mediaX = (periodo - 1) / 2;
+  let sxx = 0;
+  for (let x = 0; x < periodo; x += 1) sxx += (x - mediaX) ** 2;
+  for (let i = periodo - 1; i < valores.length; i += 1) {
+    let suma = 0;
+    let sxy = 0;
+    let completo = true;
+    for (let x = 0; x < periodo; x += 1) {
+      const y = valores[i - periodo + 1 + x];
+      if (y == null) {
+        completo = false;
+        break;
+      }
+      suma += y;
+    }
+    if (!completo) continue;
+    const mediaY = suma / periodo;
+    for (let x = 0; x < periodo; x += 1) sxy += (x - mediaX) * ((valores[i - periodo + 1 + x] as number) - mediaY);
+    const pendiente = sxx === 0 ? 0 : sxy / sxx;
+    salida[i] = mediaY + pendiente * (periodo - 1 - mediaX);
+  }
+  return salida;
+}
+
+/**
+ * TTM Squeeze (estilo LazyBear): «compresión» cuando las bandas de Bollinger
+ * quedan dentro del canal de Keltner, y un momento que indica hacia dónde
+ * suele salir el precio.
+ */
+export function squeeze(velas: Vela[], periodo = 20, multBb = 2, multKc = 1.5) {
+  const cierres = velas.map((vela) => vela.close);
+  const bb = bandasBollinger(cierres, periodo, multBb);
+  const media = sma(cierres, periodo);
+  const rangoVerdadero = atr(velas, periodo);
+  const comprimido: (boolean | null)[] = velas.map((_, i) => {
+    const sup = bb.superior[i];
+    const inf = bb.inferior[i];
+    const m = media[i];
+    const r = rangoVerdadero[i];
+    if (sup == null || inf == null || m == null || r == null) return null;
+    return sup < m + multKc * r && inf > m - multKc * r;
+  });
+  const base: (number | null)[] = velas.map((vela, i) => {
+    if (i < periodo - 1) return null;
+    let maximo = -Infinity;
+    let minimo = Infinity;
+    for (let j = i - periodo + 1; j <= i; j += 1) {
+      maximo = Math.max(maximo, velas[j]!.high);
+      minimo = Math.min(minimo, velas[j]!.low);
+    }
+    const m = media[i];
+    return m == null ? null : vela.close - ((maximo + minimo) / 2 + m) / 2;
+  });
+  return { momento: regresionFinal(base, periodo), comprimido };
+}
+
+/** Índice de cada vela de `velas` en `otras`: la última de `otras` que empieza en o antes de ella (−1 si no hay). */
+export function alinearTiempos(velas: readonly Vela[], otras: readonly Vela[]): number[] {
+  const salida: number[] = [];
+  let j = -1;
+  for (const vela of velas) {
+    const t = Number(vela.time);
+    while (j + 1 < otras.length && Number(otras[j + 1]!.time) <= t) j += 1;
+    salida.push(j);
+  }
+  return salida;
+}
+
+/**
+ * Fuerza relativa frente a un índice: cociente de precios, normalizado a 100 en
+ * la primera vela común. Sube cuando el valor lo hace mejor que el índice.
+ */
+export function fuerzaRelativa(velas: readonly Vela[], referencia: readonly Vela[]): (number | null)[] {
+  const indices = alinearTiempos(velas, referencia);
+  let base: number | null = null;
+  return velas.map((vela, i) => {
+    const otra = referencia[indices[i] ?? -1];
+    if (!otra || otra.close <= 0) return null;
+    const cociente = vela.close / otra.close;
+    base ??= cociente;
+    return (cociente / base) * 100;
+  });
+}
+
+/** Fuerza relativa de Mansfield: (RS / su media de N velas − 1) × 100. Por encima de 0 = lo hace mejor que el índice. */
+export function mansfield(velas: readonly Vela[], referencia: readonly Vela[], periodo = 52): (number | null)[] {
+  const rs = fuerzaRelativa(velas, referencia);
+  const media = smaSerie(rs, periodo);
+  return rs.map((valor, i) => {
+    const m = media[i];
+    return valor == null || m == null || m === 0 ? null : (valor / m - 1) * 100;
+  });
+}
+
+export interface Divergencia {
+  alcista: boolean;
+  /** Índices de las dos velas (pivotes) que forman la divergencia. */
+  desde: number;
+  hasta: number;
+}
+
+/**
+ * Divergencias clásicas entre el precio y un oscilador: el precio marca un
+ * mínimo más bajo y el oscilador uno más alto (alcista), o al revés en los
+ * máximos (bajista). Los pivotes se confirman con `lado` velas a cada lado.
+ */
+export function divergencias(velas: readonly Vela[], oscilador: Serie, lado = 5, maxDistancia = 60): Divergencia[] {
+  const salida: Divergencia[] = [];
+  const pivotes = (minimos: boolean) => {
+    const lista: number[] = [];
+    for (let i = lado; i < velas.length - lado; i += 1) {
+      const valor = minimos ? velas[i]!.low : velas[i]!.high;
+      let es = oscilador[i] != null;
+      for (let j = i - lado; es && j <= i + lado; j += 1) {
+        if (j === i) continue;
+        const otro = minimos ? velas[j]!.low : velas[j]!.high;
+        // Estricto a la izquierda e igual permitido a la derecha, para no duplicar pivotes planos.
+        if (minimos ? (j < i ? otro <= valor : otro < valor) : j < i ? otro >= valor : otro > valor) es = false;
+      }
+      if (es) lista.push(i);
+    }
+    return lista;
+  };
+  for (const minimos of [true, false]) {
+    const lista = pivotes(minimos);
+    for (let k = 1; k < lista.length; k += 1) {
+      const a = lista[k - 1]!;
+      const b = lista[k]!;
+      if (b - a > maxDistancia) continue;
+      const pa = minimos ? velas[a]!.low : velas[a]!.high;
+      const pb = minimos ? velas[b]!.low : velas[b]!.high;
+      const oa = oscilador[a] as number;
+      const ob = oscilador[b] as number;
+      if (minimos && pb < pa && ob > oa) salida.push({ alcista: true, desde: a, hasta: b });
+      if (!minimos && pb > pa && ob < oa) salida.push({ alcista: false, desde: a, hasta: b });
+    }
+  }
+  return salida.sort((x, y) => x.desde - y.desde);
 }

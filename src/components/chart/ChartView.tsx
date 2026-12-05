@@ -3,11 +3,15 @@ import {
   ColorType,
   CrosshairMode,
   HistogramSeries,
+  CandlestickSeries,
   LineSeries,
   LineStyle,
   type IPriceLine,
   PriceScaleMode,
   createChart,
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
+  type SeriesMarker,
   type IChartApi,
   type ISeriesApi,
   type MouseEventParams,
@@ -15,6 +19,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import { ControlEscala } from "@/components/chart/ControlEscala";
+import { ControlesPaneles } from "@/components/chart/ControlesPaneles";
 import { useDibujos, type IndicadorBajo } from "@/components/chart/useDibujos";
 import { BarraDibujo, EditorAnotacion, MenuDibujo } from "@/components/drawings/MenuDibujo";
 import { PropiedadesDibujo } from "@/components/drawings/PropiedadesDibujo";
@@ -36,7 +41,12 @@ import { cargarVista, claveDibujos, guardarVista } from "@/lib/drawings/storage"
 import { esIntradia } from "@/lib/chart/sampleData";
 import { crearSeriePrincipal, datosDeSerie } from "@/lib/chart/series";
 import { opcionesGrafico, opcionesVolumen } from "@/lib/chart/theme";
-import { cargarVelas } from "@/lib/market/yahoo";
+import { cargarEventos, cargarVelas, type EventoCorporativo } from "@/lib/market/yahoo";
+import { indiceVela } from "@/lib/drawings/geometry";
+import { useVersionExternas } from "@/lib/chart/velasExternas";
+import { escucharEnfoque, useEstrategia } from "@/state/estrategia";
+import { useAjusteDividendos, useVerEventos } from "@/state/preferencias";
+import { ADMITE_TEMPORALIDAD, USA_SIMBOLO } from "@/data/indicators";
 import {
   periodoActualizacion,
   publicarActualizacion,
@@ -58,6 +68,8 @@ import {
 } from "@/types/chart";
 import type { Vela } from "@/types/market";
 
+import { LOCALE, tr } from "@/i18n";
+
 const MODO_ESCALA: Record<EscalaId, PriceScaleMode> = {
   normal: PriceScaleMode.Normal,
   percentage: PriceScaleMode.Percentage,
@@ -74,7 +86,7 @@ export function ChartView() {
   const canalRef = useRef<CanalLectura | null>(null);
   if (canalRef.current === null) canalRef.current = crearCanalLectura();
   const canal = canalRef.current;
-  const [carga, setCarga] = useState<EstadoCarga>({ fase: "inicial", texto: "Yahoo Finance" });
+  const [carga, setCarga] = useState<EstadoCarga>({ fase: "inicial", texto: tr("Yahoo Finance") });
   const fijarCarga = (siguiente: EstadoCarga) => {
     setCarga(siguiente);
     if (esActivoRef.current) publicarCarga(siguiente);
@@ -88,11 +100,13 @@ export function ChartView() {
   const graficoRef = useRef<IChartApi | null>(null);
   const volumenRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const serieRef = useRef<ISeriesApi<SeriesType> | null>(null);
-  const comparacionesRef = useRef<ISeriesApi<"Line">[]>([]);
+  const comparacionesRef = useRef<ISeriesApi<SeriesType>[]>([]);
   const velasRef = useRef<Vela[]>([]);
   const extrasRef = useRef<Vela[][]>([]);
   const indiceRef = useRef<Map<Time, number>>(new Map());
   const indicadoresSerieRef = useRef<ISeriesApi<SeriesType>[]>([]);
+  /** Sube cada vez que se crean de nuevo las series de los indicadores (para recolocar sus botones). */
+  const [versionPaneles, setVersionPaneles] = useState(0);
   const peticionRef = useRef(0);
   const publicarRef = useRef<(indice: number | null) => void>(() => undefined);
   const puenteRef = useRef<() => void>(() => undefined);
@@ -100,7 +114,11 @@ export function ChartView() {
   // En modo repetición se pinta solo hasta la vela de corte.
   const repeticion = useRepeticion();
   const corte = repeticion.activa ? repeticion.corte : null;
-  const mercado = useMemo(() => recortarMercado(mercadoCompleto, corte), [mercadoCompleto, corte]);
+  const ajusteDividendos = useAjusteDividendos();
+  const mercado = useMemo(
+    () => recortarMercado(ajusteDividendos ? ajustarMercado(mercadoCompleto) : mercadoCompleto, corte),
+    [mercadoCompleto, corte, ajusteDividendos],
+  );
   const mercadoRef = useRef<MercadoCargado | null>(null);
   mercadoRef.current = mercado;
   /** Símbolo + temporalidad + tipo ya pintados: si no cambian, una actualización solo refresca velas. */
@@ -159,6 +177,7 @@ export function ChartView() {
         ticker: estado.comparaciones[orden] ?? "",
         color: COLORES_COMPARACION[orden] ?? COLORES_COMPARACION[0],
         cambioPct: pct,
+        precio: punto?.close,
       };
     });
     const lectura: LecturaVista = {
@@ -184,7 +203,7 @@ export function ChartView() {
     const grafico = createChart(contenedor, {
       ...opcionesGrafico,
       autoSize: true,
-      localization: { locale: "es-ES" },
+      localization: { locale: LOCALE },
     });
     const volumen = grafico.addSeries(HistogramSeries, opcionesVolumen, 1);
     grafico.panes()[0]?.setStretchFactor(0.78);
@@ -277,7 +296,7 @@ export function ChartView() {
     const id = ++peticionRef.current;
     const controlador = new AbortController();
     const clave = claveMercado(estado.ticker, estado.temporalidad, estado.comparaciones);
-    fijarCarga({ fase: "cargando", texto: "Cargando datos de mercado…" });
+    fijarCarga({ fase: "cargando", texto: tr("Cargando datos de mercado…") });
     void (async () => {
       try {
         const velas = await cargarVelas(estado.ticker, estado.temporalidad, controlador.signal);
@@ -289,15 +308,15 @@ export function ChartView() {
         if (id !== peticionRef.current) return;
         setMercado({ clave, velas, extras });
         if (velas.sinConexion) {
-          const fecha = new Date(velas.sinConexion).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
-          fijarCarga({ fase: "sin-conexion", texto: `Sin conexión con Yahoo · mostrando datos guardados del ${fecha}` });
+          const fecha = new Date(velas.sinConexion).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" });
+          fijarCarga({ fase: "sin-conexion", texto: tr("Sin conexión con Yahoo · mostrando datos guardados del {0}", fecha) });
         } else {
-          fijarCarga({ fase: "listo", texto: "Yahoo Finance" });
+          fijarCarga({ fase: "listo", texto: tr("Yahoo Finance") });
         }
         publicarAct({ ultima: Date.now(), error: null });
       } catch (error) {
         if (controlador.signal.aborted || id !== peticionRef.current) return;
-        const texto = error instanceof Error ? error.message : "No se han podido cargar los datos.";
+        const texto = error instanceof Error ? error.message : tr("No se han podido cargar los datos.");
         fijarCarga({ fase: "error", texto });
       }
     })();
@@ -330,7 +349,7 @@ export function ChartView() {
       } catch (error) {
         if (senal.aborted) return;
         publicarAct({
-          error: error instanceof Error ? error.message : "No se han podido actualizar los precios.",
+          error: error instanceof Error ? error.message : tr("No se han podido actualizar los precios."),
         });
       } finally {
         controlador = null;
@@ -400,7 +419,7 @@ export function ChartView() {
 
     const velas = listo.velas;
     const extras = listo.extras;
-    const firma = `${clave}|${estado.tipo}`;
+    const firma = `${clave}|${estado.tipo}|${JSON.stringify(estado.opcionesComparacion ?? {})}`;
     if (listo.refresco && firmaPintadaRef.current === firma && serieRef.current) {
       actualizarVelas(grafico, volumen, velas, extras);
       return;
@@ -423,18 +442,37 @@ export function ChartView() {
     volumen.moveToPane(1);
     volumen.priceScale().applyOptions({ scaleMargins: { top: 0.15, bottom: 0 } });
 
+    let ejeIzquierdo = false;
     extras.forEach((serie, indice) => {
       if (serie.length === 0) return;
       const color = COLORES_COMPARACION[indice] ?? COLORES_COMPARACION[0];
-      const linea = grafico.addSeries(LineSeries, {
-        color,
-        lineWidth: 2,
-        priceLineVisible: false,
-        lastValueVisible: false,
-      });
-      linea.setData(serie.map((vela) => ({ time: vela.time, value: vela.close })));
-      comparacionesRef.current.push(linea);
+      const opcion = estado.opcionesComparacion?.[estado.comparaciones[indice] ?? ""] ?? {};
+      const priceScaleId = opcion.izquierda ? "left" : "right";
+      ejeIzquierdo ||= Boolean(opcion.izquierda);
+      // Velas del color de la comparación: llenas si suben, huecas si bajan.
+      const nueva = opcion.velas
+        ? grafico.addSeries(CandlestickSeries, {
+            upColor: color,
+            downColor: "rgba(0,0,0,0)",
+            borderUpColor: color,
+            borderDownColor: color,
+            wickUpColor: color,
+            wickDownColor: color,
+            priceLineVisible: false,
+            lastValueVisible: opcion.izquierda === true,
+            priceScaleId,
+          })
+        : grafico.addSeries(LineSeries, {
+            color,
+            lineWidth: 2,
+            priceLineVisible: false,
+            lastValueVisible: opcion.izquierda === true,
+            priceScaleId,
+          });
+      nueva.setData(datosComparacion(nueva, serie) as never);
+      comparacionesRef.current.push(nueva);
     });
+    grafico.applyOptions({ leftPriceScale: { visible: ejeIzquierdo, borderColor: colores.borde } });
 
     estirarPaneles(grafico);
     const claveVista = claveDibujos(estado.ticker, estado.temporalidad);
@@ -443,21 +481,32 @@ export function ChartView() {
     principal.priceScale().applyOptions({ mode: MODO_ESCALA[estado.escala] });
     publicarRef.current(null);
     puenteRef.current();
-  }, [mercado, estado.ticker, estado.temporalidad, estado.tipo, estado.comparaciones]);
+  }, [mercado, estado.ticker, estado.temporalidad, estado.tipo, estado.comparaciones, estado.opcionesComparacion]);
 
+  // Velas de otra temporalidad o del índice (multi-temporalidad, fuerza relativa): al llegar se repintan los indicadores.
+  const versionGlobal = useVersionExternas();
+  const usaExternas = estado.indicadores.some(
+    (indicador) => (indicador.temporalidad && ADMITE_TEMPORALIDAD.has(indicador.tipo)) || USA_SIMBOLO.has(indicador.tipo),
+  );
+  const versionExternas = usaExternas ? versionGlobal : 0;
+  const versionPintadaRef = useRef(versionExternas);
   useEffect(() => {
     const grafico = graficoRef.current;
     const volumen = volumenRef.current;
     if (!grafico || !volumen) return;
+    const contextoIndicadores = { ticker: estado.ticker, temporalidad: estado.temporalidad };
     const clave = claveMercado(estado.ticker, estado.temporalidad, estado.comparaciones);
     const listo = mercado && mercado.clave === clave && mercado.velas.length > 0 ? mercado : null;
     const firma = listo ? `${clave}|${JSON.stringify(estado.indicadores)}` : "";
     // Actualización de precios con los mismos indicadores: solo cambian los datos,
     // sin tocar paneles ni alturas.
+    const llegaronExternas = versionPintadaRef.current !== versionExternas;
+    versionPintadaRef.current = versionExternas;
     if (
-      listo?.refresco &&
+      listo &&
+      (listo.refresco || llegaronExternas) &&
       firma === firmaIndicadoresRef.current &&
-      actualizarIndicadores(grafico, listo.velas, estado.indicadores, indicadoresSerieRef.current)
+      actualizarIndicadores(grafico, listo.velas, estado.indicadores, indicadoresSerieRef.current, contextoIndicadores)
     ) {
       return;
     }
@@ -474,10 +523,11 @@ export function ChartView() {
       estirarPaneles(grafico);
       return;
     }
-    indicadoresSerieRef.current = montarIndicadores(grafico, listo.velas, estado.indicadores);
+    indicadoresSerieRef.current = montarIndicadores(grafico, listo.velas, estado.indicadores, contextoIndicadores);
     volumen.moveToPane(1);
     estirarPaneles(grafico);
-  }, [mercado, estado.indicadores, estado.ticker, estado.temporalidad, estado.comparaciones]);
+    setVersionPaneles((actual) => actual + 1);
+  }, [mercado, estado.indicadores, estado.ticker, estado.temporalidad, estado.comparaciones, versionExternas]);
 
   // Al pasar a ser el gráfico activo, la barra inferior muestra sus datos.
   useEffect(() => {
@@ -534,7 +584,7 @@ export function ChartView() {
       ctx.font = "12px Trebuchet MS, Roboto, sans-serif";
       ctx.textAlign = "right";
       ctx.globalAlpha = 0.7;
-      ctx.fillText(`VistaLocal · ${new Date().toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}`, lienzo.width - 12, cabecera / 2);
+      ctx.fillText(`VistaLocal · ${new Date().toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" })}`, lienzo.width - 12, cabecera / 2);
       return lienzo;
     });
     return () => registrarCaptura(null);
@@ -555,7 +605,7 @@ export function ChartView() {
     const serie = serieRef.current;
     if (!serie) return;
     for (const alerta of alertas) {
-      if (!alerta.activa || alerta.ticker !== estado.ticker) continue;
+      if (!alerta.activa || alerta.avanzada || alerta.ticker !== estado.ticker) continue;
       const linea = serie.createPriceLine({
         price: alerta.precio,
         color: "#f7a600",
@@ -568,6 +618,100 @@ export function ChartView() {
     }
   }, [alertas, mercado, estado.ticker, estado.tipo, estado.temporalidad, estado.comparaciones]);
 
+  // Dividendos (D) y splits (S) marcados bajo su vela.
+  const [eventos, setEventos] = useState<{ ticker: string; lista: EventoCorporativo[] }>({ ticker: "", lista: [] });
+  useEffect(() => {
+    const controlador = new AbortController();
+    cargarEventos(estado.ticker, controlador.signal)
+      .then((lista) => setEventos({ ticker: estado.ticker, lista }))
+      .catch(() => undefined);
+    return () => controlador.abort();
+  }, [estado.ticker]);
+  const verEventos = useVerEventos();
+  const estrategia = useEstrategia();
+  const operaciones =
+    estrategia.enGrafico &&
+    estrategia.resultado?.ticker === estado.ticker &&
+    estrategia.resultado.temporalidad === estado.temporalidad
+      ? estrategia.resultado.datos.operaciones
+      : null;
+  const largo = estrategia.config.direccion === "largo";
+  const marcadoresRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  useEffect(() => {
+    try {
+      marcadoresRef.current?.detach();
+    } catch {
+      // La serie ya no existe.
+    }
+    marcadoresRef.current = null;
+    const serie = serieRef.current;
+    const velas = mercado?.velas;
+    if (!serie || !velas || velas.length === 0 || estado.comparaciones.length > 0) return;
+    const tiempos = velas.map((vela) => Number(vela.time));
+    const porPeriodo = estado.temporalidad === "1W" || estado.temporalidad === "1M";
+    const marcadores: SeriesMarker<Time>[] = [];
+    // Entradas y salidas de la estrategia probada (sin pasar de la última vela visible en una repetición).
+    const ultimoTiempo = tiempos[tiempos.length - 1] ?? 0;
+    for (const op of operaciones ?? []) {
+      if (op.entrada.time > ultimoTiempo) continue;
+      marcadores.push({
+        time: op.entrada.time as Time,
+        position: largo ? "belowBar" : "aboveBar",
+        shape: largo ? "arrowUp" : "arrowDown",
+        color: "#2962ff",
+        text: largo ? "Compra" : "Corto",
+      });
+      if (op.salida.time > ultimoTiempo || op.motivo === "abierta") continue;
+      marcadores.push({
+        time: op.salida.time as Time,
+        position: largo ? "aboveBar" : "belowBar",
+        shape: largo ? "arrowDown" : "arrowUp",
+        color: op.resultado >= 0 ? "#089981" : "#f23645",
+        text: `${op.resultado >= 0 ? "+" : ""}${op.resultado.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} %`,
+      });
+    }
+    const conEventos = verEventos && eventos.ticker === estado.ticker;
+    for (const evento of conEventos ? eventos.lista : []) {
+      // Semanal / mensual: la vela del periodo que contiene la fecha. Diario e intradía: la primera vela de ese día.
+      let indice: number;
+      if (porPeriodo) {
+        indice = indiceVela(tiempos, evento.time + 1) - 1;
+        if ((tiempos[indice + 1] ?? Number.POSITIVE_INFINITY) <= evento.time) indice += 1;
+      } else {
+        indice = indiceVela(tiempos, Math.floor(evento.time / 86400) * 86400);
+      }
+      const vela = velas[indice];
+      if (!vela || indice < 0) continue;
+      // Fuera del tramo cargado (o en el futuro de una repetición) no se marca.
+      if (evento.time < (tiempos[0] ?? 0) - 31 * 86400 || evento.time > (tiempos[tiempos.length - 1] ?? 0) + 86400) continue;
+      const dividendo = evento.tipo === "dividendo";
+      marcadores.push({
+        time: vela.time,
+        position: "belowBar",
+        shape: "circle",
+        color: dividendo ? "#2962ff" : "#ff9800",
+        text: dividendo ? `D ${evento.valor}` : `S ${evento.valor}`,
+        size: 0.7,
+      });
+    }
+    marcadores.sort((a, b) => Number(a.time) - Number(b.time));
+    if (marcadores.length > 0) marcadoresRef.current = createSeriesMarkers(serie, marcadores);
+  }, [eventos, verEventos, operaciones, largo, mercado, estado.ticker, estado.tipo, estado.temporalidad, estado.comparaciones]);
+
+  // «Ver en el gráfico» desde la lista de operaciones del backtest: encuadra esa operación.
+  useEffect(() => {
+    if (!esActivo) return;
+    return escucharEnfoque((desde, hasta) => {
+      const grafico = graficoRef.current;
+      const tiempos = velasRef.current.map((vela) => Number(vela.time));
+      if (!grafico || tiempos.length === 0) return;
+      const a = indiceVela(tiempos, desde);
+      const b = indiceVela(tiempos, hasta);
+      const margen = Math.max(15, Math.round((b - a) * 0.6));
+      grafico.timeScale().setVisibleLogicalRange({ from: a - margen, to: b + margen });
+    });
+  }, [esActivo]);
+
   /** Refresca los datos sin recrear las series y conservando lo que el usuario está mirando. */
   function actualizarVelas(grafico: IChartApi, volumen: ISeriesApi<"Histogram">, velas: Vela[], extras: Vela[][]) {
     const serie = serieRef.current;
@@ -579,7 +723,8 @@ export function ChartView() {
     serie.setData(datosDeSerie(estado.tipo, velas) as never);
     volumen.setData(velas.map(barraVolumen));
     extras.forEach((datos, indice) => {
-      comparacionesRef.current[indice]?.setData(datos.map((vela) => ({ time: vela.time, value: vela.close })));
+      const serieComparada = comparacionesRef.current[indice];
+      serieComparada?.setData(datosComparacion(serieComparada, datos) as never);
     });
     velasRef.current = velas;
     extrasRef.current = extras;
@@ -668,6 +813,12 @@ export function ChartView() {
         ref={contenedorRef}
         className={`h-full w-full ${interaccion.colocando ? "cursor-mover" : claseCursor(herramienta)}`} style={{ background: colores.fondo }} />
       <ControlEscala />
+      <ControlesPaneles
+        graficoRef={graficoRef}
+        contenedorRef={contenedorRef}
+        seriesRef={indicadoresSerieRef}
+        version={versionPaneles}
+      />
       {esActivo ? <BarraFavoritas /> : null}
       {repeticion.activa && repeticion.eligiendo ? (
         <SelectorInicioRepeticion graficoRef={graficoRef} velas={mercadoCompleto?.velas ?? []} />
@@ -683,7 +834,7 @@ export function ChartView() {
       ) : null}
       {carga.fase === "cargando" ? (
         <div className="pointer-events-none absolute top-16 left-3 z-10 text-[12px] text-tv-muted">
-          Cargando datos de mercado…
+          {tr("Cargando datos de mercado…")}
         </div>
       ) : null}
       {carga.fase === "error" ? (
@@ -716,7 +867,7 @@ export function ChartView() {
       ) : null}
       {interaccion.colocando ? (
         <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 rounded-md border border-tv-accent/60 bg-tv-panel/95 px-3 py-1.5 text-[12px] shadow-lg">
-          Mueve el ratón para colocar la copia y <b>haz clic</b> para soltarla · <span className="text-tv-muted">Esc cancela</span>
+          {tr("Mueve el ratón para colocar la copia y")}{" "} <b>{tr("haz clic")}</b> {" "}{tr("para soltarla ·")}{" "} <span className="text-tv-muted">{tr("Esc cancela")}</span>
         </div>
       ) : null}
     </div>
@@ -737,7 +888,7 @@ function Leyenda({
   canal: CanalLectura;
 }) {
   const lectura = useCanalLectura(canal);
-  const { estado, quitarIndicador, actualizarIndicador, abrirAjustes } = useChartSession();
+  const { estado, quitarIndicador, actualizarIndicador, abrirAjustes, quitarComparacion, configurarComparacion } = useChartSession();
   const alcista = lectura.cambio >= 0;
 
   return (
@@ -749,26 +900,50 @@ function Leyenda({
         {mercado ? <span className="text-tv-muted">{mercado}</span> : null}
       </div>
       <div className="flex flex-wrap gap-x-3 tabular-nums">
-        <Campo etiqueta="A" valor={formatoPrecio.format(lectura.open)} />
-        <Campo etiqueta="Máx" valor={formatoPrecio.format(lectura.high)} />
-        <Campo etiqueta="Mín" valor={formatoPrecio.format(lectura.low)} />
-        <Campo etiqueta="Cierre" valor={formatoPrecio.format(lectura.close)} />
+        <Campo etiqueta={tr("A")} valor={formatoPrecio.format(lectura.open)} />
+        <Campo etiqueta={tr("Máx")} valor={formatoPrecio.format(lectura.high)} />
+        <Campo etiqueta={tr("Mín")} valor={formatoPrecio.format(lectura.low)} />
+        <Campo etiqueta={tr("Cierre")} valor={formatoPrecio.format(lectura.close)} />
         <span className={alcista ? "text-tv-up" : "text-tv-down"}>
           {formatoCambio.format(lectura.cambio)} ({formatoCambio.format(lectura.cambioPct)}%)
         </span>
-        <Campo etiqueta="Vol" valor={formatoVolumen.format(lectura.volume)} />
+        <Campo etiqueta={tr("Vol")} valor={formatoVolumen.format(lectura.volume)} />
       </div>
       {lectura.comparaciones.length > 0 && (
-        <div className="flex flex-wrap gap-x-3">
-          {lectura.comparaciones.map((item) => (
-            <span key={item.ticker} className="inline-flex items-center gap-1.5 tabular-nums">
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
-              <span>{item.ticker}</span>
-              <span className={item.cambioPct >= 0 ? "text-tv-up" : "text-tv-down"}>
-                {formatoCambio.format(item.cambioPct)}%
+        <div className="mt-0.5 flex flex-col items-start gap-0.5">
+          {lectura.comparaciones.map((item) => {
+            const opcion = estado.opcionesComparacion?.[item.ticker] ?? {};
+            return (
+              <span
+                key={item.ticker}
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded border border-transparent px-1 text-[12px] tabular-nums hover:border-tv-border hover:bg-tv-panel"
+              >
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
+                <span className="font-medium">{item.ticker}</span>
+                {item.precio != null ? <span>{formatoPrecio.format(item.precio)}</span> : null}
+                <span className={item.cambioPct >= 0 ? "text-tv-up" : "text-tv-down"}>
+                  {formatoCambio.format(item.cambioPct)}%
+                </span>
+                <BotonTexto
+                  activo={Boolean(opcion.velas)}
+                  nombre={opcion.velas ? tr("Ver como línea") : tr("Ver con velas")}
+                  onClick={() => configurarComparacion(item.ticker, { velas: !opcion.velas })}
+                >
+                  {tr("Velas")}
+                </BotonTexto>
+                <BotonTexto
+                  activo={Boolean(opcion.izquierda)}
+                  nombre={opcion.izquierda ? tr("Volver a la escala común") : tr("Su propio eje a la izquierda, con su precio real")}
+                  onClick={() => configurarComparacion(item.ticker, { izquierda: !opcion.izquierda })}
+                >
+                  {tr("Eje izq.")}
+                </BotonTexto>
+                <BotonLeyenda nombre={tr("Quitar {0} de la comparación", item.ticker)} onClick={() => quitarComparacion(item.ticker)}>
+                  <span aria-hidden="true" className="text-[14px] leading-none">×</span>
+                </BotonLeyenda>
               </span>
-            </span>
-          ))}
+            );
+          })}
         </div>
       )}
       {estado.indicadores.length > 0 && (
@@ -782,7 +957,7 @@ function Leyenda({
             >
               <button
                 type="button"
-                title="Pulsa para cambiar sus valores"
+                title={tr("Pulsa para cambiar sus valores")}
                 className="inline-flex items-center gap-1.5 py-0.5 text-tv-text"
                 onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}
               >
@@ -792,23 +967,49 @@ function Leyenda({
               </button>
               <span className="hidden items-center gap-0.5 group-hover:inline-flex">
                 <BotonLeyenda
-                  nombre={indicador.oculto ? "Mostrar" : "Ocultar"}
+                  nombre={indicador.oculto ? tr("Mostrar") : tr("Ocultar")}
                   onClick={() => actualizarIndicador(indicador.uid, { oculto: !indicador.oculto })}
                 >
                   <IconoOjo size={14} cerrado={indicador.oculto} />
                 </BotonLeyenda>
-                <BotonLeyenda nombre="Configuración" onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}>
+                <BotonLeyenda nombre={tr("Configuración")} onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}>
                   <IconoEngranaje size={14} />
                 </BotonLeyenda>
-                <BotonLeyenda nombre="Eliminar" onClick={() => quitarIndicador(indicador.uid)}>
-                  <span aria-hidden="true" className="text-[14px] leading-none">×</span>
-                </BotonLeyenda>
               </span>
+              <BotonLeyenda nombre={tr("Eliminar indicador")} onClick={() => quitarIndicador(indicador.uid)}>
+                <span aria-hidden="true" className="text-[14px] leading-none">×</span>
+              </BotonLeyenda>
             </div>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function BotonTexto({
+  nombre,
+  activo,
+  onClick,
+  children,
+}: {
+  nombre: string;
+  activo: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={nombre}
+      aria-pressed={activo}
+      onClick={onClick}
+      className={`rounded border px-1 text-[11px] leading-4 ${
+        activo ? "border-tv-accent text-tv-accent" : "border-tv-border text-tv-muted hover:text-tv-text"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -824,6 +1025,28 @@ function BotonLeyenda({ nombre, onClick, children }: { nombre: string; onClick: 
       {children}
     </button>
   );
+}
+
+/** Datos de una serie comparada: velas completas o solo el cierre, según cómo se dibuje. */
+function datosComparacion(serie: ISeriesApi<SeriesType>, velas: Vela[]) {
+  if (serie.seriesType() === "Candlestick") {
+    return velas.map((vela) => ({ time: vela.time, open: vela.open, high: vela.high, low: vela.low, close: vela.close }));
+  }
+  return velas.map((vela) => ({ time: vela.time, value: vela.close }));
+}
+
+/** Precios ajustados por dividendos (los pasados bajan en lo que se ha pagado después). */
+function ajustarMercado(mercado: MercadoCargado | null): MercadoCargado | null {
+  if (!mercado) return mercado;
+  const ajustar = (velas: Vela[]) =>
+    velas.some((vela) => vela.adj)
+      ? velas.map((vela) =>
+          vela.adj
+            ? { ...vela, open: vela.open * vela.adj, high: vela.high * vela.adj, low: vela.low * vela.adj, close: vela.close * vela.adj }
+            : vela,
+        )
+      : velas;
+  return { ...mercado, velas: ajustar(mercado.velas), extras: mercado.extras.map(ajustar) };
 }
 
 /** Deja solo las velas hasta `corte` (incluida). Siempre deja al menos dos para poder dibujar. */

@@ -11,6 +11,79 @@ import type {
 } from "lightweight-charts";
 import type { Vela } from "@/types/market";
 
+export interface Perfil {
+  minimo: number;
+  /** Alto de cada franja de precio. */
+  alto: number;
+  filas: number;
+  sube: number[];
+  baja: number[];
+  /** Franja con más volumen (Point of Control). */
+  poc: number;
+  /** Volumen de la franja del POC. */
+  mayor: number;
+  /** Zona de valor: franjas [desde, hasta] con el 70 % del volumen alrededor del POC. */
+  zonaValor: { desde: number; hasta: number };
+}
+
+/**
+ * Reparte el volumen de las velas [desde, hasta] en franjas de precio
+ * (alcista / bajista según la vela). El volumen de cada vela se reparte por
+ * igual entre las franjas que toca su rango.
+ */
+export function calcularPerfil(velas: readonly Vela[], desde: number, hasta: number, filasPedidas: number): Perfil | null {
+  let minimo = Number.POSITIVE_INFINITY;
+  let maximo = Number.NEGATIVE_INFINITY;
+  for (let i = desde; i <= hasta; i += 1) {
+    const vela = velas[i];
+    if (!vela) continue;
+    minimo = Math.min(minimo, vela.low);
+    maximo = Math.max(maximo, vela.high);
+  }
+  if (!(maximo > minimo)) return null;
+  const filas = Math.max(6, Math.round(filasPedidas));
+  const alto = (maximo - minimo) / filas;
+  const sube = new Array<number>(filas).fill(0);
+  const baja = new Array<number>(filas).fill(0);
+  for (let i = desde; i <= hasta; i += 1) {
+    const vela = velas[i];
+    if (!vela || vela.volume <= 0) continue;
+    const f0 = Math.min(filas - 1, Math.floor((vela.low - minimo) / alto));
+    const f1 = Math.min(filas - 1, Math.floor((vela.high - minimo) / alto));
+    const parte = vela.volume / (f1 - f0 + 1);
+    const destino = vela.close >= vela.open ? sube : baja;
+    for (let f = f0; f <= f1; f += 1) destino[f] = (destino[f] ?? 0) + parte;
+  }
+  let mayor = 0;
+  let poc = 0;
+  let total = 0;
+  const volumen = (f: number) => (sube[f] ?? 0) + (baja[f] ?? 0);
+  for (let f = 0; f < filas; f += 1) {
+    total += volumen(f);
+    if (volumen(f) > mayor) {
+      mayor = volumen(f);
+      poc = f;
+    }
+  }
+  if (mayor === 0) return null;
+  // Zona de valor: se amplía desde el POC hacia el lado con más volumen hasta llegar al 70 %.
+  let bajo = poc;
+  let altoZona = poc;
+  let acumulado = mayor;
+  while (acumulado < total * 0.7 && (bajo > 0 || altoZona < filas - 1)) {
+    const abajo = bajo > 0 ? volumen(bajo - 1) : -1;
+    const arriba = altoZona < filas - 1 ? volumen(altoZona + 1) : -1;
+    if (arriba >= abajo) {
+      altoZona += 1;
+      acumulado += arriba;
+    } else {
+      bajo -= 1;
+      acumulado += abajo;
+    }
+  }
+  return { minimo, alto, filas, sube, baja, poc, mayor, zonaValor: { desde: bajo, hasta: altoZona } };
+}
+
 export interface OpcionesPerfil {
   filas: number;
   colorSube: string;
@@ -73,39 +146,9 @@ export class PerfilVolumen implements ISeriesPrimitive<Time> {
     const hasta = Math.min(this.velas.length - 1, Math.ceil(rango.to));
     if (hasta <= desde) return;
 
-    let minimo = Number.POSITIVE_INFINITY;
-    let maximo = Number.NEGATIVE_INFINITY;
-    for (let i = desde; i <= hasta; i += 1) {
-      const vela = this.velas[i];
-      if (!vela) continue;
-      minimo = Math.min(minimo, vela.low);
-      maximo = Math.max(maximo, vela.high);
-    }
-    if (!(maximo > minimo)) return;
-    const filas = Math.max(6, Math.round(this.opciones.filas));
-    const alto = (maximo - minimo) / filas;
-    const sube = new Array<number>(filas).fill(0);
-    const baja = new Array<number>(filas).fill(0);
-    // El volumen de cada vela se reparte entre las franjas que toca su rango.
-    for (let i = desde; i <= hasta; i += 1) {
-      const vela = this.velas[i];
-      if (!vela || vela.volume <= 0) continue;
-      const f0 = Math.min(filas - 1, Math.floor((vela.low - minimo) / alto));
-      const f1 = Math.min(filas - 1, Math.floor((vela.high - minimo) / alto));
-      const parte = vela.volume / (f1 - f0 + 1);
-      const destino = vela.close >= vela.open ? sube : baja;
-      for (let f = f0; f <= f1; f += 1) destino[f] = (destino[f] ?? 0) + parte;
-    }
-    let mayor = 0;
-    let poc = 0;
-    for (let f = 0; f < filas; f += 1) {
-      const total = (sube[f] ?? 0) + (baja[f] ?? 0);
-      if (total > mayor) {
-        mayor = total;
-        poc = f;
-      }
-    }
-    if (mayor === 0) return;
+    const perfil = calcularPerfil(this.velas, desde, hasta, this.opciones.filas);
+    if (!perfil) return;
+    const { minimo, alto, sube, baja, poc, mayor, filas } = perfil;
     const anchoMax = ancho * 0.28;
     ctx.save();
     for (let f = 0; f < filas; f += 1) {

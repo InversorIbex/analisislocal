@@ -1,5 +1,7 @@
 import { COLORES_DIBUJO } from "@/types/drawing";
 
+import { tr } from "@/i18n";
+
 /** Rejilla de colores con un selector libre al final para cualquier otro tono. */
 export function PaletaColores({ valor, onCambiar }: { valor: string; onCambiar: (color: string) => void }) {
   const personalizado = !COLORES_DIBUJO.some((color) => color.toLowerCase() === valor.toLowerCase());
@@ -12,7 +14,7 @@ export function PaletaColores({ valor, onCambiar }: { valor: string; onCambiar: 
             <button
               key={color}
               type="button"
-              aria-label={`Color ${color}`}
+              aria-label={tr("Color {0}", color)}
               title={color}
               onClick={() => onCambiar(color)}
               className={`h-[18px] w-[18px] rounded-[3px] border transition-transform hover:scale-110 ${
@@ -37,7 +39,7 @@ export function PaletaColores({ valor, onCambiar }: { valor: string; onCambiar: 
             className="absolute inset-0 cursor-pointer opacity-0"
           />
         </span>
-        Color personalizado
+        {tr("Color personalizado")}
       </label>
     </div>
   );

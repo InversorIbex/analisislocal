@@ -1,3 +1,6 @@
+import { abrirFuentesDatos } from "@/components/layout/FuentesDatos";
+import { SelectorIdioma } from "@/i18n/SelectorIdioma";
+import { fijarAjusteDividendos, fijarVerEventos, useAjusteDividendos, useVerEventos } from "@/state/preferencias";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndicatorDialog } from "@/components/indicators/IndicatorDialog";
 import {
@@ -41,6 +44,8 @@ import {
   etiquetaTemporalidad,
 } from "@/types/chart";
 
+import { tr } from "@/i18n";
+
 type MenuId = "tiempo" | "tipo" | "comparar" | "ajustes" | "disposicion" | null;
 
 const boton =
@@ -48,6 +53,8 @@ const boton =
 const botonActivo = "bg-tv-hover font-medium text-tv-text";
 
 export function TopToolbar() {
+  const verEventos = useVerEventos();
+  const ajusteDividendos = useAjusteDividendos();
   const sesion = useChartSession();
   const { estado, busqueda } = sesion;
   const [menu, setMenu] = useState<MenuId>(null);
@@ -127,8 +134,8 @@ export function TopToolbar() {
 
       <button
         type="button"
-        aria-label={seguido ? "Quitar de la lista de seguimiento" : "Añadir a la lista de seguimiento"}
-        title={seguido ? "Quitar de la lista de seguimiento" : "Añadir a la lista de seguimiento"}
+        aria-label={seguido ? tr("Quitar de la lista de seguimiento") : tr("Añadir a la lista de seguimiento")}
+        title={seguido ? tr("Quitar de la lista de seguimiento") : tr("Añadir a la lista de seguimiento")}
         className={`${boton} px-1.5 ${seguido ? "text-[#f7c948] hover:text-[#f7c948]" : ""}`}
         onClick={() => (seguido ? quitarDeSeguimiento(estado.ticker) : anadirASeguimiento(estado.ticker))}
       >
@@ -136,12 +143,12 @@ export function TopToolbar() {
       </button>
 
       <div className="relative" ref={compararRef}>
-        <button type="button" aria-label="Comparar" title="Comparar" className={boton} onClick={() => abrir("comparar")}>
+        <button type="button" aria-label={tr("Comparar")} title={tr("Comparar")} className={boton} onClick={() => abrir("comparar")}>
           <IconoMas size={16} />
         </button>
         {menu === "comparar" && (
           <div data-popup className="absolute top-full left-0 z-50 mt-1 w-[320px] rounded-md border border-tv-border bg-tv-panel p-2 shadow-2xl shadow-black/50">
-            <p className="px-1 pb-2 text-[12px] text-tv-muted">Comparar con otro símbolo. Máximo 3.</p>
+            <p className="px-1 pb-2 text-[12px] text-tv-muted">{tr("Comparar con otro símbolo. Máximo 3.")}</p>
             {estado.comparaciones.length > 0 && (
               <ul className="mb-2 flex flex-col gap-1">
                 {estado.comparaciones.map((ticker, indice) => (
@@ -153,7 +160,7 @@ export function TopToolbar() {
                     <span className="flex-1">{ticker}</span>
                     <button
                       type="button"
-                      aria-label={`Quitar ${ticker}`}
+                      aria-label={tr("Quitar {0}", ticker)}
                       onClick={() => sesion.quitarComparacion(ticker)}
                       className="text-tv-muted hover:text-tv-text"
                     >
@@ -166,7 +173,7 @@ export function TopToolbar() {
             <input
               value={consultaComparar}
               onChange={(evento) => setConsultaComparar(evento.target.value)}
-              placeholder="Añadir símbolo"
+              placeholder={tr("Añadir símbolo")}
               spellCheck={false}
               className="h-8 w-full rounded bg-tv-bg px-2 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
             />
@@ -213,7 +220,7 @@ export function TopToolbar() {
       <div className="relative" ref={tiempoRef}>
         <button
           type="button"
-          aria-label="Más temporalidades"
+          aria-label={tr("Más temporalidades")}
           onClick={() => abrir("tiempo")}
           className={`${boton} px-1.5 ${temporalidadVisible ? "" : botonActivo}`}
         >
@@ -241,7 +248,7 @@ export function TopToolbar() {
       <span className="mx-1 h-4 w-px bg-tv-border" />
 
       <div className="relative" ref={tipoRef}>
-        <button type="button" aria-label="Tipo de gráfico" title="Tipo de gráfico" className={boton} onClick={() => abrir("tipo")}>
+        <button type="button" aria-label={tr("Tipo de gráfico")} title={tr("Tipo de gráfico")} className={boton} onClick={() => abrir("tipo")}>
           <IconoTipo id={estado.tipo} size={18} />
           <IconoChevron size={12} />
         </button>
@@ -266,24 +273,34 @@ export function TopToolbar() {
 
       <button type="button" className={`${boton} px-2.5`} onClick={() => setIndicadores(true)}>
         <IconoIndicadores size={16} />
-        Indicadores
+        {tr("Indicadores")}
       </button>
 
       <span className="mx-1 h-4 w-px bg-tv-border" />
 
-      <button type="button" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" className={boton} disabled={!sesion.puedeDeshacer} onClick={sesion.deshacer}>
+      <button type="button" aria-label={tr("Deshacer")} title={tr("Deshacer (Ctrl+Z)")} className={boton} disabled={!sesion.puedeDeshacer} onClick={sesion.deshacer}>
         <IconoDeshacer size={16} />
       </button>
-      <button type="button" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" className={boton} disabled={!sesion.puedeRehacer} onClick={sesion.rehacer}>
+      <button type="button" aria-label={tr("Rehacer")} title={tr("Rehacer (Ctrl+Y)")} className={boton} disabled={!sesion.puedeRehacer} onClick={sesion.rehacer}>
         <IconoRehacer size={16} />
       </button>
 
       <div className="ml-auto flex items-center gap-1">
         {simbolo ? <span className="mr-2 hidden text-[12px] text-tv-muted lg:inline">{simbolo.nombre}</span> : null}
+        <SelectorIdioma />
         <button
           type="button"
-          aria-label={tema === "claro" ? "Tema oscuro" : "Tema claro"}
-          title={tema === "claro" ? "Tema oscuro" : "Tema claro"}
+          title={tr("Fuentes de datos: claves de Twelve Data, Alpha Vantage, Finnhub y Tiingo por si falla Yahoo")}
+          onClick={abrirFuentesDatos}
+          className="flex h-8 items-center gap-1.5 rounded px-2 text-[13px] text-tv-muted hover:bg-tv-hover hover:text-tv-text"
+        >
+          <span aria-hidden="true">🔑</span>
+          {tr("Datos")}
+        </button>
+        <button
+          type="button"
+          aria-label={tema === "claro" ? tr("Tema oscuro") : tr("Tema claro")}
+          title={tema === "claro" ? tr("Tema oscuro") : tr("Tema claro")}
           className={boton}
           onClick={alternarTema}
         >
@@ -292,8 +309,8 @@ export function TopToolbar() {
         <div className="relative" ref={disposicionRef}>
           <button
             type="button"
-            aria-label="Varios gráficos"
-            title="Varios gráficos: elige cuántos ves a la vez y qué se sincroniza"
+            aria-label={tr("Varios gráficos")}
+            title={tr("Varios gráficos: elige cuántos ves a la vez y qué se sincroniza")}
             className={`${boton} ${disposicion.disposicion !== "1" ? "text-tv-accent" : ""}`}
             onClick={() => abrir("disposicion")}
           >
@@ -301,7 +318,7 @@ export function TopToolbar() {
           </button>
           {menu === "disposicion" && (
             <div data-popup className="absolute top-full right-0 z-50 mt-1 w-64 rounded-md border border-tv-border bg-tv-panel py-2 shadow-2xl shadow-black/50">
-              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Gráficos a la vez</p>
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{tr("Gráficos a la vez")}</p>
               <div className="flex gap-1 px-3 py-1">
                 {DISPOSICIONES.map((item) => (
                   <button
@@ -322,12 +339,12 @@ export function TopToolbar() {
                 ))}
               </div>
               <div className="mx-3 my-2 h-px bg-tv-border" />
-              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Sincronizar en todos</p>
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{tr("Sincronizar en todos")}</p>
               {(
                 [
-                  ["sincSimbolo", "Símbolo"],
+                  ["sincSimbolo", tr("Símbolo")],
                   ["sincTemporalidad", "Temporalidad"],
-                  ["sincCruz", "Cruz (misma fecha)"],
+                  ["sincCruz", tr("Cruz (misma fecha)")],
                 ] as const
               ).map(([clave, texto]) => (
                 <label key={clave} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-tv-hover">
@@ -341,15 +358,15 @@ export function TopToolbar() {
                 </label>
               ))}
               <p className="px-3 pt-1 text-[11px] leading-4 text-tv-muted">
-                Pulsa en un gráfico para hacerlo activo: las barras de herramientas trabajan sobre él.
+                {tr("Pulsa en un gráfico para hacerlo activo: las barras de herramientas trabajan sobre él.")}
               </p>
             </div>
           )}
         </div>
         <button
           type="button"
-          aria-label="Repetición"
-          title="Repetición: vuelve a una vela del pasado y avanza vela a vela"
+          aria-label={tr("Repetición")}
+          title={tr("Repetición: vuelve a una vela del pasado y avanza vela a vela")}
           aria-pressed={repeticion.activa}
           className={`${boton} ${repeticion.activa ? "text-tv-accent" : ""}`}
           onClick={alternarRepeticion}
@@ -361,8 +378,8 @@ export function TopToolbar() {
         <div className="relative">
           <button
             type="button"
-            aria-label="Captura del gráfico"
-            title="Captura del gráfico (se copia al portapapeles y se guarda como PNG)"
+            aria-label={tr("Captura del gráfico")}
+            title={tr("Captura del gráfico (se copia al portapapeles y se guarda como PNG)")}
             className={boton}
             onClick={() => {
               void capturarGrafico()
@@ -382,12 +399,12 @@ export function TopToolbar() {
           ) : null}
         </div>
         <div className="relative" ref={ajustesRef}>
-          <button type="button" aria-label="Configuración del gráfico" title="Configuración del gráfico" className={boton} onClick={() => abrir("ajustes")}>
+          <button type="button" aria-label={tr("Configuración del gráfico")} title={tr("Configuración del gráfico")} className={boton} onClick={() => abrir("ajustes")}>
             <IconoEngranaje size={16} />
           </button>
           {menu === "ajustes" && (
             <div data-popup className="absolute top-full right-0 z-50 mt-1 w-64 rounded-md border border-tv-border bg-tv-panel py-2 shadow-2xl shadow-black/50">
-              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Escala de precios</p>
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{tr("Escala de precios")}</p>
               {ESCALAS.map((item) => (
                 <MenuOpcion
                   key={item.id}
@@ -395,10 +412,10 @@ export function TopToolbar() {
                   onClick={() => sesion.cambiar({ escala: item.id })}
                 >
                   {item.id === "normal"
-                    ? "Escala normal"
+                    ? tr("Escala normal")
                     : item.id === "logarithmic"
-                      ? "Escala logarítmica"
-                      : "Escala porcentual"}
+                      ? tr("Escala logarítmica")
+                      : tr("Escala porcentual")}
                 </MenuOpcion>
               ))}
               <div className="mx-3 my-2 h-px bg-tv-border" />
@@ -409,15 +426,46 @@ export function TopToolbar() {
                   onChange={(evento) => sesion.cambiar({ cuadricula: evento.target.checked })}
                   className="accent-tv-accent"
                 />
-                Cuadrícula
+                {tr("Cuadrícula")}
               </label>
+              <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-tv-hover">
+                <input
+                  type="checkbox"
+                  checked={verEventos}
+                  onChange={(evento) => fijarVerEventos(evento.target.checked)}
+                  className="accent-tv-accent"
+                />
+                {tr("Dividendos y splits")}
+              </label>
+              <label
+                className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-tv-hover"
+                title={tr("Los precios pasados se rebajan en los dividendos pagados después: la subida del gráfico pasa a ser la rentabilidad total. Solo en diario, semanal y mensual.")}
+              >
+                <input
+                  type="checkbox"
+                  checked={ajusteDividendos}
+                  onChange={(evento) => fijarAjusteDividendos(evento.target.checked)}
+                  className="accent-tv-accent"
+                />
+                {tr("Ajustar por dividendos")}
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  cerrarMenu();
+                  abrirFuentesDatos();
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-tv-hover"
+              >
+                {tr("🔑 Fuentes de datos y claves…")}
+              </button>
               <div className="mx-3 my-2 h-px bg-tv-border" />
-              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Fondo del gráfico</p>
+              <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{tr("Fondo del gráfico")}</p>
               <div className="flex flex-wrap gap-1.5 px-3 py-1">
                 <button
                   type="button"
-                  aria-label="Fondo del tema"
-                  title="Del tema"
+                  aria-label={tr("Fondo del tema")}
+                  title={tr("Del tema")}
                   aria-pressed={fondo === "tema"}
                   onClick={() => fijarFondo("tema")}
                   className={`h-6 w-6 rounded-full border ${fondo === "tema" ? "border-tv-accent ring-2 ring-tv-accent/40" : "border-tv-border"}`}
@@ -427,7 +475,7 @@ export function TopToolbar() {
                   <button
                     key={item.id}
                     type="button"
-                    aria-label={`Fondo ${item.nombre}`}
+                    aria-label={tr("Fondo {0}", item.nombre)}
                     title={item.nombre}
                     aria-pressed={fondo === item.id}
                     onClick={() => fijarFondo(item.id)}
@@ -445,15 +493,15 @@ export function TopToolbar() {
                 }}
                 className="flex w-full items-center px-3 py-1.5 text-left text-[13px] hover:bg-tv-hover"
               >
-                Tus datos y copias de seguridad…
+                {tr("Tus datos y copias de seguridad…")}
               </button>
             </div>
           )}
         </div>
         <button
           type="button"
-          aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Pantalla completa"}
-          title="Pantalla completa"
+          aria-label={pantallaCompleta ? tr("Salir de pantalla completa") : tr("Pantalla completa")}
+          title={tr("Pantalla completa")}
           className={boton}
           onClick={() => {
             void alternarPantallaCompleta()

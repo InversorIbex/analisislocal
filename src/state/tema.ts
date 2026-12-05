@@ -1,6 +1,8 @@
 import { almacen } from "@/lib/almacen";
 import { useSyncExternalStore } from "react";
 
+import { tr } from "@/i18n";
+
 export type TemaId = "oscuro" | "claro";
 
 const CLAVE = "vistalocal.tema";
@@ -59,14 +61,14 @@ export interface FondoPastel {
 }
 
 export const FONDOS_PASTEL: FondoPastel[] = [
-  { id: "marfil", nombre: "Marfil", fondo: "#f6f1e7", borde: "#e7dcc8", grid: "rgba(150, 124, 86, 0.22)" },
-  { id: "rosa", nombre: "Rosa", fondo: "#f8e9ef", borde: "#e8cfd9", grid: "rgba(166, 104, 128, 0.2)" },
-  { id: "melocoton", nombre: "Melocotón", fondo: "#fbe9df", borde: "#f0d2c2", grid: "rgba(176, 112, 78, 0.2)" },
-  { id: "menta", nombre: "Menta", fondo: "#e7f6ef", borde: "#cfe6da", grid: "rgba(72, 130, 104, 0.2)" },
-  { id: "salvia", nombre: "Salvia", fondo: "#eef2e8", borde: "#d5e0cc", grid: "rgba(96, 118, 82, 0.2)" },
-  { id: "cielo", nombre: "Cielo", fondo: "#e7f1fb", borde: "#cfdff0", grid: "rgba(78, 112, 156, 0.2)" },
-  { id: "lavanda", nombre: "Lavanda", fondo: "#eee9f8", borde: "#ddd4f0", grid: "rgba(112, 96, 156, 0.2)" },
-  { id: "lila", nombre: "Lila", fondo: "#f6eaf6", borde: "#e6d4e8", grid: "rgba(140, 96, 140, 0.2)" },
+  { id: "marfil", nombre: tr("Marfil"), fondo: "#f6f1e7", borde: "#e7dcc8", grid: "rgba(150, 124, 86, 0.22)" },
+  { id: "rosa", nombre: tr("Rosa"), fondo: "#f8e9ef", borde: "#e8cfd9", grid: "rgba(166, 104, 128, 0.2)" },
+  { id: "melocoton", nombre: tr("Melocotón"), fondo: "#fbe9df", borde: "#f0d2c2", grid: "rgba(176, 112, 78, 0.2)" },
+  { id: "menta", nombre: tr("Menta"), fondo: "#e7f6ef", borde: "#cfe6da", grid: "rgba(72, 130, 104, 0.2)" },
+  { id: "salvia", nombre: tr("Salvia"), fondo: "#eef2e8", borde: "#d5e0cc", grid: "rgba(96, 118, 82, 0.2)" },
+  { id: "cielo", nombre: tr("Cielo"), fondo: "#e7f1fb", borde: "#cfdff0", grid: "rgba(78, 112, 156, 0.2)" },
+  { id: "lavanda", nombre: tr("Lavanda"), fondo: "#eee9f8", borde: "#ddd4f0", grid: "rgba(112, 96, 156, 0.2)" },
+  { id: "lila", nombre: tr("Lila"), fondo: "#f6eaf6", borde: "#e6d4e8", grid: "rgba(140, 96, 140, 0.2)" },
 ];
 
 const CLAVE_FONDO = "vistalocal.fondo";

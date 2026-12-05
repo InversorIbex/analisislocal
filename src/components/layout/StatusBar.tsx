@@ -11,15 +11,20 @@ import {
 } from "@/state/actualizacion";
 import { useCarga } from "@/state/carga";
 import { useChartSession } from "@/state/chartSession";
+import { useFuente } from "@/lib/market/proveedores";
+import { abrirFuentesDatos } from "@/components/layout/FuentesDatos";
 import { useLectura } from "@/state/lectura";
 import { etiquetaEscala, type TemporalidadId } from "@/types/chart";
+
+import { LOCALE, tr } from "@/i18n";
 
 export function StatusBar() {
   const { estado, herramienta } = useChartSession();
   const lectura = useLectura();
   const carga = useCarga();
-  const [info, setInfo] = useState("VistaLocal 0.3.0");
+  const [info, setInfo] = useState("VistaLocal 0.5.0");
   const alcista = lectura.cambio >= 0;
+  const fuente = useFuente(estado.ticker);
   const herramientaActiva = herramienta !== "crosshair" && herramienta !== "cursor";
 
   useEffect(() => {
@@ -45,14 +50,22 @@ export function StatusBar() {
       {herramientaActiva ? (
         <span className="text-tv-text">
           {nombreHerramienta(herramienta)}
-          <span className="text-tv-muted"> · Esc para la cruz</span>
+          <span className="text-tv-muted"> {" "}{tr("· Esc para la cruz")}</span>
         </span>
       ) : null}
       <span className="ml-auto">
         <IndicadorGuardado />
       </span>
+      <button
+        type="button"
+        onClick={abrirFuentesDatos}
+        className={`hover:text-tv-text hover:underline ${fuente && fuente !== "Yahoo Finance" ? "text-[#f7a600]" : ""}`}
+        title={tr("De dónde salen los precios de este gráfico. Pulsa para añadir claves de otros proveedores.")}
+      >
+        {tr("Datos:")}{" "} {fuente ?? tr("Yahoo Finance")}
+      </button>
       <button type="button" className="hover:text-tv-text" onClick={abrirAvisoLegal}>
-        Aviso legal
+        {tr("Aviso legal")}
       </button>
       <span>{etiquetaEscala(estado.escala)}</span>
       <span>UTC</span>
@@ -67,11 +80,11 @@ function textoPeriodo(ms: number): string {
 
 function hace(ms: number): string {
   const segundos = Math.max(0, Math.round(ms / 1000));
-  if (segundos < 5) return "ahora mismo";
-  if (segundos < 60) return `hace ${segundos} s`;
+  if (segundos < 5) return tr("ahora mismo");
+  if (segundos < 60) return tr("hace {0} s", segundos);
   const minutos = Math.floor(segundos / 60);
-  if (minutos < 60) return `hace ${minutos} min`;
-  return `hace ${Math.floor(minutos / 60)} h`;
+  if (minutos < 60) return tr("hace {0} min", minutos);
+  return tr("hace {0} h", Math.floor(minutos / 60));
 }
 
 /** Estado de la actualización automática: punto verde «En directo», última hora, pausa y refresco manual. */
@@ -85,15 +98,15 @@ function EnDirecto({ temporalidad, cargando }: { temporalidad: TemporalidadId; c
 
   const periodo = periodoActualizacion(temporalidad);
   const hora = actualizacion.ultima
-    ? new Date(actualizacion.ultima).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    ? new Date(actualizacion.ultima).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : null;
   const restante = actualizacion.proxima ? Math.max(0, Math.ceil((actualizacion.proxima - ahora) / 1000)) : null;
   const ayuda = [
     actualizacion.activa
-      ? `Los precios se actualizan solos cada ${textoPeriodo(periodo)} en esta temporalidad.`
-      : "Actualización automática en pausa.",
-    hora ? `Última actualización: ${hora}.` : "",
-    "Datos de Yahoo Finance: según el mercado pueden llegar con unos 15 min de retraso.",
+      ? tr("Los precios se actualizan solos cada {0} en esta temporalidad.", textoPeriodo(periodo))
+      : tr("Actualización automática en pausa."),
+    hora ? tr("Última actualización: {0}.", hora) : "",
+    tr("Datos de Yahoo Finance: según el mercado pueden llegar con unos 15 min de retraso."),
   ]
     .filter(Boolean)
     .join(" ");
@@ -111,24 +124,24 @@ function EnDirecto({ temporalidad, cargando }: { temporalidad: TemporalidadId; c
         />
       </span>
       {cargando ? (
-        <span>Cargando…</span>
+        <span>{tr("Cargando…")}</span>
       ) : actualizacion.error ? (
         <span className="text-tv-down">
-          No se pudo actualizar{restante !== null && actualizacion.activa ? ` · reintento en ${restante} s` : ""}
+          {tr("No se pudo actualizar")}{restante !== null && actualizacion.activa ? tr(" · reintento en {0} s", restante) : ""}
         </span>
       ) : (
         <span className={actualizacion.activa ? "text-tv-text" : ""}>
-          {actualizacion.activa ? "En directo" : "En pausa"}
+          {actualizacion.activa ? tr("En directo") : tr("En pausa")}
           {actualizacion.ultima ? (
-            <span className="text-tv-muted"> · actualizado {hace(ahora - actualizacion.ultima)}</span>
+            <span className="text-tv-muted"> {" "}{tr("· actualizado")}{" "} {hace(ahora - actualizacion.ultima)}</span>
           ) : null}
-          {actualizacion.activa ? <span className="text-tv-muted"> · cada {textoPeriodo(periodo)}</span> : null}
+          {actualizacion.activa ? <span className="text-tv-muted"> {" "}{tr("· cada")}{" "} {textoPeriodo(periodo)}</span> : null}
         </span>
       )}
       <button
         type="button"
-        aria-label="Actualizar ahora"
-        title="Actualizar ahora"
+        aria-label={tr("Actualizar ahora")}
+        title={tr("Actualizar ahora")}
         onClick={actualizarAhora}
         disabled={actualizacion.actualizando || cargando}
         className="ml-0.5 flex h-[18px] w-[18px] items-center justify-center rounded hover:bg-tv-hover hover:text-tv-text disabled:opacity-50"
@@ -150,8 +163,8 @@ function EnDirecto({ temporalidad, cargando }: { temporalidad: TemporalidadId; c
       </button>
       <button
         type="button"
-        aria-label={actualizacion.activa ? "Pausar actualización automática" : "Reanudar actualización automática"}
-        title={actualizacion.activa ? "Pausar actualización automática" : "Reanudar actualización automática"}
+        aria-label={actualizacion.activa ? tr("Pausar actualización automática") : tr("Reanudar actualización automática")}
+        title={actualizacion.activa ? tr("Pausar actualización automática") : tr("Reanudar actualización automática")}
         onClick={alternarActualizacion}
         className="flex h-[18px] w-[18px] items-center justify-center rounded hover:bg-tv-hover hover:text-tv-text"
       >

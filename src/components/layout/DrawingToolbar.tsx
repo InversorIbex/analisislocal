@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArbolObjetos } from "@/components/layout/ArbolObjetos";
 import {
   IconoCandado,
@@ -17,18 +17,21 @@ import {
   HERRAMIENTAS_CURSOR,
   nombreHerramienta,
   type DefinicionHerramienta,
+  type GrupoDibujo,
 } from "@/data/tools";
 import { useChartSession } from "@/state/chartSession";
 import { alternarFavorita, useFavoritas } from "@/state/favoritas";
 import type { HerramientaId } from "@/types/chart";
 
+import { tr } from "@/i18n";
+
 /** Tamaño de los iconos de la barra (los botones miden 38 px). */
 const ICONO = 25;
 
 const ETIQUETA_IMAN = {
-  off: "Imán desactivado",
-  weak: "Imán débil: se pega al cierre",
-  strong: "Imán fuerte: se pega a apertura, máximo, mínimo y cierre",
+  off: tr("Imán desactivado"),
+  weak: tr("Imán débil: se pega al cierre"),
+  strong: tr("Imán fuerte: se pega a apertura, máximo, mínimo y cierre"),
 } as const;
 
 export function DrawingToolbar() {
@@ -50,9 +53,27 @@ export function DrawingToolbar() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [recordada, setRecordada] = useState<Record<string, HerramientaId>>({});
 
+  // El menú desplegado no cambia ni se cierra al instante: así se puede ir en
+  // diagonal hasta él aunque el ratón pase por encima de otro icono.
+  const temporizador = useRef<number | undefined>(undefined);
+  const programar = (accion: () => void, ms: number) => {
+    window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(accion, ms);
+  };
+  useEffect(() => () => window.clearTimeout(temporizador.current), []);
+  const entrarEnGrupo = (id: string) => {
+    if (abierto === id) window.clearTimeout(temporizador.current);
+    else if (abierto === null) {
+      window.clearTimeout(temporizador.current);
+      setAbierto(id);
+    } else programar(() => setAbierto(id), 220);
+  };
+  const salirDeGrupo = () => programar(() => setAbierto(null), 300);
+
   const elegir = (id: HerramientaId, grupo?: string) => {
     if (grupo) setRecordada((actual) => ({ ...actual, [grupo]: id }));
     setHerramienta(id);
+    window.clearTimeout(temporizador.current);
     setAbierto(null);
   };
 
@@ -82,8 +103,8 @@ export function DrawingToolbar() {
           <div
             key={grupo.id}
             className="relative"
-            onMouseEnter={() => setAbierto(grupo.id)}
-            onMouseLeave={() => setAbierto((actual) => (actual === grupo.id ? null : actual))}
+            onMouseEnter={() => entrarEnGrupo(grupo.id)}
+            onMouseLeave={salirDeGrupo}
           >
             <button
               type="button"
@@ -96,27 +117,7 @@ export function DrawingToolbar() {
               <Esquina />
             </button>
             {abierto === grupo.id && (
-              <ul
-                data-popup
-                className="absolute top-0 left-full z-40 max-h-[80vh] w-80 overflow-y-auto rounded-md border border-tv-border bg-tv-panel py-1 shadow-2xl shadow-black/50"
-              >
-                {grupo.secciones.map((seccion, indice) => (
-                  <li key={seccion.nombre}>
-                    {indice > 0 ? <div className="mx-3 my-1 h-px bg-tv-border" /> : null}
-                    <p className="px-3 pt-1.5 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{seccion.nombre}</p>
-                    <ul>
-                      {seccion.herramientas.map((item) => (
-                        <FilaFlyout
-                          key={item.id}
-                          item={item}
-                          activo={herramienta === item.id}
-                          onClick={() => elegir(item.id, grupo.id)}
-                        />
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
+              <MenuGrupo grupo={grupo} herramienta={herramienta} onElegir={(id) => elegir(id, grupo.id)} />
             )}
           </div>
         );
@@ -144,7 +145,7 @@ export function DrawingToolbar() {
           <IconoIman size={ICONO} />
         </BotonSimple>
         <BotonSimple
-          nombre="Mantener la herramienta de dibujo"
+          nombre={tr("Mantener la herramienta de dibujo")}
           activo={mantenerDibujo}
           onClick={() => setMantenerDibujo(!mantenerDibujo)}
           acento={mantenerDibujo}
@@ -152,7 +153,7 @@ export function DrawingToolbar() {
           <IconoLapiz size={ICONO} />
         </BotonSimple>
         <BotonSimple
-          nombre={todosBloqueados ? "Desbloquear todos los dibujos" : "Bloquear todos los dibujos"}
+          nombre={todosBloqueados ? tr("Desbloquear todos los dibujos") : tr("Bloquear todos los dibujos")}
           activo={todosBloqueados}
           acento={todosBloqueados}
           onClick={() => bloquearDibujos(!todosBloqueados)}
@@ -160,24 +161,72 @@ export function DrawingToolbar() {
           <IconoCandado size={ICONO} abierto={!todosBloqueados} />
         </BotonSimple>
         <BotonSimple
-          nombre={ocultarDibujos ? "Mostrar dibujos" : "Ocultar dibujos"}
+          nombre={ocultarDibujos ? tr("Mostrar dibujos") : tr("Ocultar dibujos")}
           activo={ocultarDibujos}
           onClick={() => setOcultarDibujos(!ocultarDibujos)}
         >
           <IconoOjo size={ICONO} cerrado={ocultarDibujos} />
         </BotonSimple>
-        <BotonSimple nombre="Eliminar dibujos" activo={false} onClick={borrarDibujos}>
+        <BotonSimple nombre={tr("Eliminar dibujos")} activo={false} onClick={borrarDibujos}>
           <IconoPapelera size={ICONO} />
         </BotonSimple>
         <Separador />
         <div className="relative" onMouseDown={(evento) => evento.stopPropagation()}>
-          <BotonSimple nombre="Árbol de objetos" activo={arbol} onClick={() => setArbol((actual) => !actual)}>
+          <BotonSimple nombre={tr("Árbol de objetos")} activo={arbol} onClick={() => setArbol((actual) => !actual)}>
             <IconoCapas size={ICONO} />
           </BotonSimple>
           {arbol ? <ArbolObjetos onCerrar={() => setArbol(false)} /> : null}
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * Menú desplegable de un grupo de herramientas. Se coloca junto a su icono pero
+ * siempre dentro de la pantalla: en los grupos de abajo sube lo necesario y,
+ * si no cabe entero, se puede desplazar.
+ */
+function MenuGrupo({
+  grupo,
+  herramienta,
+  onElegir,
+}: {
+  grupo: GrupoDibujo;
+  herramienta: HerramientaId;
+  onElegir: (id: HerramientaId) => void;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [posicion, setPosicion] = useState<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    const ancla = menu?.parentElement;
+    if (!menu || !ancla) return;
+    const caja = ancla.getBoundingClientRect();
+    const margen = 8;
+    const alto = Math.min(menu.scrollHeight, window.innerHeight - margen * 2);
+    const top = Math.max(margen, Math.min(caja.top, window.innerHeight - alto - margen));
+    setPosicion({ top, left: caja.right });
+  }, []);
+  return (
+    <ul
+      ref={ref}
+      data-popup
+      style={posicion ? { top: posicion.top, left: posicion.left } : { visibility: "hidden" }}
+      className="fixed z-40 max-h-[calc(100vh-16px)] w-80 overflow-y-auto rounded-md border border-tv-border bg-tv-panel py-1 shadow-2xl shadow-black/50"
+    >
+      {grupo.secciones.map((seccion, indice) => (
+        <li key={seccion.nombre}>
+          {indice > 0 ? <div className="mx-3 my-1 h-px bg-tv-border" /> : null}
+          <p className="px-3 pt-1.5 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{seccion.nombre}</p>
+          <ul>
+            {seccion.herramientas.map((item) => (
+              <FilaFlyout key={item.id} item={item} activo={herramienta === item.id} onClick={() => onElegir(item.id)} />
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -237,8 +286,8 @@ function FilaFlyout({
       </button>
       <button
         type="button"
-        aria-label={favorita ? "Quitar de favoritas" : "Añadir a la barra de favoritas"}
-        title={favorita ? "Quitar de favoritas" : "Añadir a la barra de favoritas"}
+        aria-label={favorita ? tr("Quitar de favoritas") : tr("Añadir a la barra de favoritas")}
+        title={favorita ? tr("Quitar de favoritas") : tr("Añadir a la barra de favoritas")}
         onClick={() => alternarFavorita(item.id)}
         className={`absolute top-1/2 right-2 -translate-y-1/2 text-[15px] leading-none ${
           favorita ? "text-[#f7c948]" : "text-tv-muted opacity-0 group-hover/fila:opacity-100 hover:text-[#f7c948]"

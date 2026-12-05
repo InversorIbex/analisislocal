@@ -4,6 +4,8 @@ export interface ComparacionLectura {
   ticker: string;
   color: string;
   cambioPct: number;
+  /** Precio del símbolo comparado en esa vela. */
+  precio?: number;
 }
 
 export interface LecturaVista {

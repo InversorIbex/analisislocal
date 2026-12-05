@@ -5,6 +5,7 @@ import {
   guardarFavoritos,
   INDICADORES,
   leerFavoritos,
+  NUEVOS,
   type CategoriaIndicador,
 } from "@/data/indicators";
 import { IconoBuscar, IconoCerrar, IconoEstrella } from "@/components/icons/Icons";
@@ -12,10 +13,12 @@ import { useChartSession } from "@/state/chartSession";
 import { borrarPlantilla, guardarPlantilla, indicadoresDe, usePlantillas } from "@/state/plantillas";
 import { nombreCortoIndicador, resumenIndicador } from "@/data/indicators";
 
+import { LOCALE, tr } from "@/i18n";
+
 export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
   const entradaRef = useRef<HTMLInputElement>(null);
   const [consulta, setConsulta] = useState("");
-  const [categoria, setCategoria] = useState<CategoriaIndicador | "favoritos" | "plantillas">("favoritos");
+  const [categoria, setCategoria] = useState<CategoriaIndicador | "favoritos" | "todos" | "plantillas">("favoritos");
   const [favoritos, setFavoritos] = useState<string[]>(() => leerFavoritos());
   const { estado, abrirAjustes, cambiar } = useChartSession();
 
@@ -35,16 +38,20 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
 
   const lista = useMemo(() => {
     const texto = consulta.trim().toLowerCase();
+    const porNombre = (lista: typeof INDICADORES) => [...lista].sort((a, b) => a.nombre.localeCompare(b.nombre, LOCALE));
     if (texto) {
-      return INDICADORES.filter(
-        (indicador) =>
-          indicador.nombre.toLowerCase().includes(texto) ||
-          indicador.descripcion.toLowerCase().includes(texto),
+      return porNombre(
+        INDICADORES.filter(
+          (indicador) =>
+            indicador.nombre.toLowerCase().includes(texto) ||
+            indicador.descripcion.toLowerCase().includes(texto),
+        ),
       );
     }
     if (categoria === "favoritos") return INDICADORES.filter((indicador) => favoritos.includes(indicador.id));
     if (categoria === "plantillas") return [];
-    return INDICADORES.filter((indicador) => indicador.categoria === categoria);
+    if (categoria === "todos") return porNombre(INDICADORES);
+    return porNombre(INDICADORES.filter((indicador) => indicador.categoria === categoria));
   }, [categoria, consulta, favoritos]);
 
   const alternarFavorito = (id: string) => {
@@ -72,15 +79,15 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
     >
       <div
         role="dialog"
-        aria-label="Indicadores"
+        aria-label={tr("Indicadores")}
         onMouseDown={(evento) => evento.stopPropagation()}
         className="flex h-[540px] w-[min(860px,calc(100%-32px))] flex-col overflow-hidden rounded-lg border border-tv-border bg-tv-panel shadow-2xl shadow-black/60"
       >
         <header className="flex h-11 shrink-0 items-center justify-between border-b border-tv-border px-4">
-          <span className="text-[15px] font-semibold">Indicadores</span>
+          <span className="text-[15px] font-semibold">{tr("Indicadores")}</span>
           <button
             type="button"
-            aria-label="Cerrar"
+            aria-label={tr("Cerrar")}
             onClick={onCerrar}
             className="flex h-7 w-7 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text"
           >
@@ -103,7 +110,10 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                     : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
                 }`}
               >
-                {item.etiqueta}
+                <span className="flex-1">{item.etiqueta}</span>
+                {item.id !== "favoritos" && item.id !== "todos" && INDICADORES.some((i) => i.categoria === item.id && NUEVOS.has(i.id)) ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-tv-accent" title={tr("Hay indicadores nuevos")} />
+                ) : null}
               </button>
             ))}
             <div className="mx-4 my-2 h-px bg-tv-border" />
@@ -117,7 +127,7 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                 !consulta && categoria === "plantillas" ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
               }`}
             >
-              Plantillas
+              {tr("Plantillas")}
             </button>
           </nav>
           <section className="flex min-w-0 flex-1 flex-col">
@@ -129,7 +139,7 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                 ref={entradaRef}
                 value={consulta}
                 onChange={(evento) => setConsulta(evento.target.value)}
-                placeholder="Buscar indicador"
+                placeholder={tr("Buscar indicador")}
                 spellCheck={false}
                 className="h-9 w-full rounded bg-tv-bg pr-3 pl-9 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
               />
@@ -146,8 +156,8 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
               {lista.length === 0 ? (
                 <li className="px-4 py-8 text-center text-[13px] text-tv-muted">
                   {categoria === "favoritos" && !consulta
-                    ? "Todavía no hay favoritos. Marca la estrella de un indicador."
-                    : "Sin resultados"}
+                    ? tr("Todavía no hay favoritos. Marca la estrella de un indicador.")
+                    : tr("Sin resultados")}
                 </li>
               ) : (
                 lista.map((indicador) => {
@@ -167,19 +177,22 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
                         >
                           <span className="flex items-center gap-2 text-[13px]">
                             {indicador.nombre}
+                            {NUEVOS.has(indicador.id) ? (
+                              <span className="rounded bg-[#089981]/20 px-1.5 text-[11px] text-[#089981]">{tr("Nuevo")}</span>
+                            ) : null}
                             {indicador.id !== "volume" && cuantos(indicador.id) > 0 ? (
                               <span className="rounded bg-tv-accent/20 px-1.5 text-[11px] text-tv-accent">
-                                en el gráfico{cuantos(indicador.id) > 1 ? ` ×${cuantos(indicador.id)}` : ""}
+                                {tr("en el gráfico")}{cuantos(indicador.id) > 1 ? ` ×${cuantos(indicador.id)}` : ""}
                               </span>
                             ) : null}
                           </span>
                           <span className="block text-[12px] text-tv-muted">
-                            {indicador.id === "volume" ? "Siempre visible en su propio panel." : indicador.descripcion}
+                            {indicador.id === "volume" ? tr("Siempre visible en su propio panel.") : indicador.descripcion}
                           </span>
                         </button>
                         <button
                           type="button"
-                          aria-label={favorito ? "Quitar de favoritos" : "Añadir a favoritos"}
+                          aria-label={favorito ? tr("Quitar de favoritos") : tr("Añadir a favoritos")}
                           onClick={() => alternarFavorito(indicador.id)}
                           className={`flex h-7 w-7 items-center justify-center rounded ${
                             favorito ? "text-[#f2a900]" : "text-tv-muted hover:text-tv-text"
@@ -197,9 +210,7 @@ export function IndicatorDialog({ onCerrar }: { onCerrar: () => void }) {
           </section>
         </div>
         <footer className="shrink-0 border-t border-tv-border px-4 py-2 text-[12px] text-tv-muted">
-          Pulsa un indicador para elegir sus valores (p. ej. una media de 50 o 200 sesiones) y añadirlo. Puedes
-          repetir el mismo indicador con valores distintos. Para cambiarlo después, pulsa su nombre en la leyenda del
-          gráfico.
+          {tr("Pulsa un indicador para elegir sus valores (p. ej. una media de 50 o 200 sesiones) y añadirlo. Puedes repetir el mismo indicador con valores distintos. Para cambiarlo después, pulsa su nombre en la leyenda del gráfico.")}
         </footer>
       </div>
     </div>
@@ -226,7 +237,7 @@ function Plantillas({ onAplicar }: { onAplicar: (indicadores: ReturnType<typeof 
           value={nombre}
           onChange={(evento) => setNombre(evento.target.value)}
           onKeyDown={(evento) => evento.stopPropagation()}
-          placeholder="Nombre, p. ej. «Mi set de swing»"
+          placeholder={tr("Nombre, p. ej. «Mi set de swing»")}
           className="h-8 min-w-0 flex-1 rounded bg-tv-bg px-2 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
         />
         <button
@@ -234,13 +245,13 @@ function Plantillas({ onAplicar }: { onAplicar: (indicadores: ReturnType<typeof 
           disabled={!nombre.trim() || estado.indicadores.length === 0}
           className="rounded bg-tv-accent px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40"
         >
-          Guardar los {estado.indicadores.length} actuales
+          {tr("Guardar los {0} actuales", estado.indicadores.length)}
         </button>
       </form>
       <ul className="min-h-0 flex-1 overflow-y-auto py-1">
         {plantillas.length === 0 ? (
           <li className="px-4 py-8 text-center text-[13px] text-tv-muted">
-            Aún no tienes plantillas. Pon los indicadores que uses juntos y guárdalos aquí con un nombre.
+            {tr("Aún no tienes plantillas. Pon los indicadores que uses juntos y guárdalos aquí con un nombre.")}
           </li>
         ) : null}
         {plantillas.map((plantilla) => (
@@ -251,13 +262,13 @@ function Plantillas({ onAplicar }: { onAplicar: (indicadores: ReturnType<typeof 
                 {plantilla.indicadores.map((item) => `${nombreCortoIndicador(item.tipo)} ${resumenIndicador(item)}`.trim()).join(" · ")}
               </p>
             </div>
-            <button type="button" className={boton} onClick={() => onAplicar(indicadoresDe(plantilla), true)} title="Sustituye los indicadores del gráfico">
-              Aplicar
+            <button type="button" className={boton} onClick={() => onAplicar(indicadoresDe(plantilla), true)} title={tr("Sustituye los indicadores del gráfico")}>
+              {tr("Aplicar")}
             </button>
-            <button type="button" className={boton} onClick={() => onAplicar(indicadoresDe(plantilla), false)} title="Los añade a los que ya tienes">
-              Añadir
+            <button type="button" className={boton} onClick={() => onAplicar(indicadoresDe(plantilla), false)} title={tr("Los añade a los que ya tienes")}>
+              {tr("Añadir")}
             </button>
-            <button type="button" aria-label={`Borrar ${plantilla.nombre}`} className="text-tv-muted hover:text-tv-down" onClick={() => borrarPlantilla(plantilla.id)}>
+            <button type="button" aria-label={tr("Borrar {0}", plantilla.nombre)} className="text-tv-muted hover:text-tv-down" onClick={() => borrarPlantilla(plantilla.id)}>
               <IconoCerrar size={14} />
             </button>
           </li>

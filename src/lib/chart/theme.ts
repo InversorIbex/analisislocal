@@ -8,6 +8,8 @@ import {
   type HistogramSeriesPartialOptions,
 } from "lightweight-charts";
 
+import { LOCALE } from "@/i18n";
+
 export const opcionesGrafico: DeepPartial<ChartOptions> = {
   layout: {
     attributionLogo: false,
@@ -23,7 +25,7 @@ export const opcionesGrafico: DeepPartial<ChartOptions> = {
     },
   },
   localization: {
-    locale: "es-ES",
+    locale: LOCALE,
   },
   grid: {
     vertLines: { color: "rgba(42, 46, 57, 0.7)" },

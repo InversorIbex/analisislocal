@@ -1,6 +1,14 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
-export type ServicioYahoo = "mercado" | "buscar";
+export type ServicioYahoo =
+  | "mercado"
+  | "mercado2"
+  | "buscar"
+  | "binance"
+  | "twelvedata"
+  | "alphavantage"
+  | "finnhub"
+  | "tiingo";
 
 export interface RespuestaYahoo {
   ok: boolean;

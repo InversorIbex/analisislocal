@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import { almacen } from "@/lib/almacen";
 import type { TemporalidadId } from "@/types/chart";
 
+import { tr } from "@/i18n";
+
 /**
  * Varios gráficos a la vez: cómo se reparten en pantalla, cuál está activo
  * (al que van las barras de herramientas) y qué se sincroniza entre ellos.
@@ -9,11 +11,11 @@ import type { TemporalidadId } from "@/types/chart";
 export type DisposicionId = "1" | "2v" | "2h" | "3" | "4";
 
 export const DISPOSICIONES: { id: DisposicionId; paneles: number; nombre: string }[] = [
-  { id: "1", paneles: 1, nombre: "Un gráfico" },
-  { id: "2v", paneles: 2, nombre: "Dos, uno al lado del otro" },
-  { id: "2h", paneles: 2, nombre: "Dos, uno encima del otro" },
-  { id: "3", paneles: 3, nombre: "Tres: uno grande y dos pequeños" },
-  { id: "4", paneles: 4, nombre: "Cuatro en cuadrícula" },
+  { id: "1", paneles: 1, nombre: tr("Un gráfico") },
+  { id: "2v", paneles: 2, nombre: tr("Dos, uno al lado del otro") },
+  { id: "2h", paneles: 2, nombre: tr("Dos, uno encima del otro") },
+  { id: "3", paneles: 3, nombre: tr("Tres: uno grande y dos pequeños") },
+  { id: "4", paneles: 4, nombre: tr("Cuatro en cuadrícula") },
 ];
 
 export interface EstadoDisposicion {

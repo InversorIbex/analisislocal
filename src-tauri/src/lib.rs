@@ -3,6 +3,10 @@ mod datos;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+
 #[tauri::command]
 fn app_info() -> String {
     format!("VistaLocal {}", env!("CARGO_PKG_VERSION"))
@@ -35,12 +39,21 @@ fn cliente() -> &'static reqwest::Client {
 /// que usa la app, para que el comando no sirva para pedir otras URLs.
 #[tauri::command]
 async fn yahoo(servicio: String, ruta: String) -> Result<RespuestaYahoo, String> {
-    let (host, prefijo) = match servicio.as_str() {
-        "mercado" => ("https://query1.finance.yahoo.com", "/v8/finance/chart/"),
-        "buscar" => ("https://query2.finance.yahoo.com", "/v1/finance/search?"),
+    let (host, prefijos): (&str, &[&str]) = match servicio.as_str() {
+        "mercado" => ("https://query1.finance.yahoo.com", &["/v8/finance/chart/"]),
+        // Segundo servidor de Yahoo: se usa si el primero falla.
+        "mercado2" => ("https://query2.finance.yahoo.com", &["/v8/finance/chart/"]),
+        "buscar" => ("https://query2.finance.yahoo.com", &["/v1/finance/search?"]),
+        // Reserva gratuita para criptomonedas (API pública de Binance, sin clave).
+        "binance" => ("https://api.binance.com", &["/api/v3/klines?"]),
+        // Proveedores con clave gratuita del usuario (la clave va en la ruta).
+        "twelvedata" => ("https://api.twelvedata.com", &["/time_series?"]),
+        "alphavantage" => ("https://www.alphavantage.co", &["/query?"]),
+        "finnhub" => ("https://finnhub.io", &["/api/v1/stock/candle?"]),
+        "tiingo" => ("https://api.tiingo.com", &["/tiingo/daily/", "/iex/"]),
         _ => return Err(format!("Servicio desconocido: {servicio}")),
     };
-    if !ruta.starts_with(prefijo) || ruta.contains("..") || ruta.contains('#') {
+    if !prefijos.iter().any(|prefijo| ruta.starts_with(prefijo)) || ruta.contains("..") || ruta.contains('#') {
         return Err("Ruta no permitida".into());
     }
     let respuesta = cliente()
@@ -84,13 +97,69 @@ async fn ultima_version() -> Result<String, String> {
     Ok(lanzamiento.tag_name)
 }
 
+/// Vuelve a enseñar la ventana principal (desde la bandeja del sistema).
+fn mostrar_ventana<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(ventana) = app.get_webview_window("main") {
+        let _ = ventana.unminimize();
+        let _ = ventana.show();
+        let _ = ventana.set_focus();
+    }
+}
+
+/// Cierra la app de verdad (la ventana puede estar oculta en la bandeja).
+#[tauri::command]
+fn salir_app<R: Runtime>(app: AppHandle<R>) {
+    app.exit(0);
+}
+
+/// Icono en la bandeja del sistema: con alertas activas, cerrar la ventana la
+/// oculta y VistaLocal sigue vigilando. Desde aquí se vuelve a abrir o se sale.
+fn crear_bandeja<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let abrir = MenuItem::with_id(app, "abrir", "Abrir VistaLocal", true, None::<&str>)?;
+    let salir = MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&abrir, &salir])?;
+    let mut bandeja = TrayIconBuilder::with_id("principal")
+        .tooltip("VistaLocal")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, evento| match evento.id.as_ref() {
+            "abrir" => mostrar_ventana(app),
+            "salir" => {
+                // La app guarda lo pendiente y llama a `salir_app`; si no
+                // responde en unos segundos, se sale igualmente.
+                let _ = app.emit("vistalocal://salir", ());
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(4));
+                    app.exit(0);
+                });
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|bandeja, evento| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = evento {
+                mostrar_ventana(bandeja.app_handle());
+            }
+        });
+    if let Some(icono) = app.default_window_icon() {
+        bandeja = bandeja.icon(icono.clone());
+    }
+    bandeja.build(app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            crear_bandeja(app.handle())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            salir_app,
             yahoo,
             ultima_version,
             datos::datos_leer_todo,

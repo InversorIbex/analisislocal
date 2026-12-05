@@ -9,8 +9,8 @@ Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
-![Lightweight Charts](https://img.shields.io/badge/Lightweight%20Charts-5-131722)
 ![Sin cuentas](https://img.shields.io/badge/cuentas-ninguna-089981)
+![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue)
 
 [Instalación](#-instalación) ·
 [Cómo se usa](#-cómo-se-usa) ·
@@ -27,16 +27,22 @@ Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico
 |---|---|
 | 🕯️ **7 tipos de gráfico** | Velas, velas huecas, Heikin Ashi, barras, línea, área y línea base |
 | ⏱️ **10 temporalidades** | De 1 minuto a mensual |
-| ✏️ **Más de 70 herramientas de dibujo** | Tendencias, canales, regresión, horquillas, Fibonacci (retroceso, extensión, abanico, círculos, arcos), caja y abanico de Gann, patrones armónicos, ondas de Elliott, pinceles, flechas, formas (rectángulo girado, polilínea, arco, curvas…), globos de texto, iconos, posiciones largas/cortas, medidores… Se puede dibujar también en la zona futura del gráfico |
+| ✏️ **Más de 70 herramientas de dibujo** | Tendencias, canales, regresión, horquillas, Fibonacci (retroceso, extensión, abanico, círculos, arcos), caja y abanico de Gann, patrones armónicos, ondas de Elliott, **VWAP anclado**, **perfil de volumen de rango fijo**, pinceles, flechas, formas (rectángulo girado, polilínea, arco, curvas…), globos de texto, iconos, posiciones largas/cortas, medidores… Se puede dibujar también en la zona futura del gráfico |
 | ⭐ **Lista de seguimiento** | A la derecha: tus acciones con precio y variación del día; un clic y abres su gráfico |
-| 📊 **14 indicadores, configurables** | SMA, EMA, Bollinger, RSI, MACD, Estocástico, Ichimoku, Supertrend, VWAP, ATR, CCI, OBV, VWMA y volumen. **Tú eliges los valores**: una media de 50 o de 200 sesiones, un RSI de 9… y puedes repetir el mismo indicador con valores distintos |
+| 📊 **Más de 35 indicadores, configurables** | Medias (SMA, EMA, Hull, DEMA, TEMA, VWMA), Bollinger, Keltner, Donchian, RSI, RSI estocástico, MACD, Estocástico, ADX, Aroon, CCI, MFI, Chaikin MF, OBV, ATR, TTM Squeeze, Ichimoku, Supertrend, SAR, pivotes, VWAP, perfil de volumen… **Tú eliges los valores** y puedes repetir el mismo indicador con valores distintos |
+| 🧭 **Indicadores avanzados** | **Otra temporalidad** (la SMA 200 diaria en un gráfico de 1 hora), **media de un oscilador** (media del RSI), **fuerza relativa** frente al índice (y RS de Mansfield), **patrones de velas** y **divergencias RSI** marcados en el gráfico |
+| 🔎 **Escáner** | Busca en el S&P 500, Nasdaq, Dow Jones, IBEX 35, DAX, CAC 40, FTSE MIB, SMI, FTSE 100, Euro Stoxx 50, cripto o tu lista los valores que cumplen tus condiciones: sobreventa, cruce dorado, máximos de 52 semanas, volumen anómalo, patrones… |
+| 🧪 **Probar estrategias (backtesting)** | Sin programar: «compra cuando…», «vende cuando…», stop y objetivo en % o ATR. Rentabilidad, acierto, caída máxima, curva de capital y operaciones marcadas en el gráfico |
+| 🔔 **Alertas** | De precio, de **indicadores** (RSI, cruces de medias, patrones…) y sobre **líneas de tendencia**. Con alertas activas, al cerrar la ventana VistaLocal sigue vigilando desde la bandeja del sistema |
+| 📅 **Dividendos y splits** | Marcados bajo su vela; se activan en el menú de escala (abajo a la derecha) → «Dividendos y splits» |
 | 🟢 **Precios en directo** | Se actualizan solos (cada 30 s en 1m/5m, 1 min en intradía, 2 min en diario) sin mover tu zoom ni tus dibujos. Se pausa con un clic |
 | 🎨 **Estilo de cada línea** | Color, grosor, trazo y visibilidad de cada línea de cada indicador (bandas de Bollinger, MACD/señal/histograma, Ichimoku…) |
 | 💾 **Todo se guarda solo** | Cada gráfico recuerda sus dibujos y tu zoom; tus indicadores (con valores y colores) te acompañan de un ticker a otro. Al abrir la app vuelves al último gráfico que tenías |
-| 🔁 **Comparar símbolos** | Hasta 3 tickers superpuestos en escala porcentual |
+| 🔁 **Comparar símbolos** | Hasta 3 tickers superpuestos, como línea o velas, en escala porcentual o en su propio eje a la izquierda |
+| 🌐 **13 idiomas** | Español, inglés, portugués, turco, alemán, francés, italiano, japonés, coreano, chino, indonesio, vietnamita e hindi. Botón 🌐 arriba a la derecha |
 | 🌗 **Tema claro y oscuro** | Y fondos pastel si prefieres algo más suave |
 | ↩️ **Deshacer / rehacer** | Hasta 100 pasos |
-| 🔒 **Sin cuentas ni nube** | No hay registro ni servidor propio. Los precios se descargan de Yahoo Finance |
+| 🔒 **Sin cuentas ni nube** | No hay registro ni servidor propio. Los precios se descargan de Yahoo Finance; si falla, de su segundo servidor, de Binance (cripto) o de Twelve Data, Alpha Vantage, Finnhub o Tiingo con tu clave gratuita (⚙ → Fuentes de datos) |
 
 ---
 
@@ -135,6 +141,24 @@ También puedes ir directamente a la línea: al pasar el ratón por encima de un
 
 Los indicadores son **los mismos para todos los tickers**: si pones una SMA 50 en AAPL, la sigues viendo al pasar a MSFT.
 
+### Indicadores avanzados
+En el formulario de cada indicador:
+- **Temporalidad**: calcula el indicador con velas mayores que las del gráfico. Por ejemplo, una SMA 200 en **1D** sobre un gráfico de 1 hora (se dibuja en escalones).
+- **Media de la línea**: en RSI, CCI, MFI, OBV, ATR, Momentum, ROC, %R, CMF y fuerza relativa, pon un periodo mayor que 0 para añadir la media de su línea.
+- **Fuerza relativa / Mansfield**: «Comparar con» vacío usa el índice de su bolsa (IBEX para `.MC`, DAX para `.DE`, S&P 500 para EE. UU.…); escribe otro ticker si quieres.
+- **Patrones de velas** y **Divergencias RSI** son indicadores normales: se añaden desde *Indicadores*.
+
+### Escáner
+Botón del embudo en la columna derecha. Elige una lista, la temporalidad y las condiciones (todas a la vez) y pulsa **Escanear**. Un clic en un resultado abre su gráfico; ☆ lo añade a tu lista de seguimiento. Sigue trabajando aunque cierres el panel.
+
+### Probar una estrategia (backtesting)
+Botón del matraz en la columna derecha. Define cuándo **comprar** (o vender en corto) y, si quieres, cuándo **cerrar**, con stop y objetivo en % o en veces el ATR. Pulsa **Probar**: se simula con todas las velas del gráfico activo. La señal se mira al cierre y la orden entra en la **apertura siguiente**; si en una vela se tocan stop y objetivo, se cuenta el stop. Pulsa una operación para verla en el gráfico.
+
+> Los resultados pasados no garantizan los futuros: sirve para descartar ideas, no para confirmarlas.
+
+### Alertas
+Botón de la campana. Además de las de precio, la pestaña **Indicador / patrón** crea alertas como «RSI(14) cruza al alza 30 en 1D» o «SMA 50 cruza SMA 200». Sobre una línea de tendencia o rayo: **clic derecho → Añadir alerta en esta línea** (si la mueves, la alerta la sigue). Con alertas activas, al cerrar la ventana la app se queda en la **bandeja del sistema** vigilando; para salir del todo: clic derecho en su icono → **Salir**.
+
 ### Lista de seguimiento
 El panel de la derecha muestra las acciones que sigues con su **último precio, variación y variación %** (se actualiza cada minuto). Un clic abre su gráfico.
 - **+** busca y añade un símbolo; la **⭐** junto al ticker (arriba) añade o quita el que estás viendo.
@@ -168,7 +192,7 @@ Elige una herramienta en la barra izquierda (al pasar el ratón por cada icono s
 | Líneas | Tendencia, rayo, línea de información, extendida, ángulo de tendencia, horizontal, rayo horizontal, vertical, cruz · Canales: paralelo, regresión, techo/suelo plano, disjunto · Horquillas: Andrews, Schiff, Schiff modificada |
 | Gann y Fibonacci | Retroceso, extensión, canal, zonas temporales, abanico, círculos y arcos de Fibonacci · Caja y abanico de Gann |
 | Patrones | XABCD y Cypher (con ratios), hombro-cabeza-hombro, ABCD, triángulo, tres impulsos · Elliott: impulso 12345, correctiva ABC, triangular ABCDE, combinación WXY |
-| Previsión y medición | Posición larga y corta · Rango de precio, de fechas y de fechas y precio |
+| Previsión y medición | Posición larga y corta · Volumen: VWAP anclado y perfil de volumen de rango fijo (con POC y zona de valor) · Rango de precio, de fechas y de fechas y precio |
 | Formas geométricas | Pinceles: pincel y rotulador (a mano alzada) · Flechas: marcador, flecha, marcas arriba/abajo · Formas: rectángulo, rectángulo girado, trayecto, círculo, elipse, polilínea, triángulo, arco, curva, curva doble |
 | Anotaciones | Texto, nota, globo de texto, etiqueta de precio, bandera |
 | Iconos | Corazón, estrella, visto bueno, aspa, pulgares, fuego, cohete, campana, atención, dinero, diana |
@@ -328,9 +352,11 @@ Los instaladores de Windows, macOS y Linux se compilan solos en GitHub Actions (
 
 ---
 
-## ⚖️ Aviso
+## ⚖️ Licencia y avisos
 
-VistaLocal es una herramienta personal de análisis técnico. **No es asesoramiento financiero.** Los datos provienen de Yahoo Finance, pueden llegar con retraso o contener errores, y su uso está sujeto a las condiciones de Yahoo.
+VistaLocal es **software libre** con licencia **[GNU GPL v3.0 o posterior](LICENSE)**: puedes usarlo, estudiarlo, modificarlo y compartirlo gratis. Si distribuyes una versión modificada, debe seguir siendo libre y con el código publicado bajo la misma licencia.
+
+VistaLocal es una herramienta personal de análisis técnico. **No es asesoramiento financiero.** Los datos provienen de Yahoo Finance (y de los proveedores que configures), pueden llegar con retraso o contener errores, y su uso está sujeto a las condiciones de cada proveedor.
 
 <div align="center">
 

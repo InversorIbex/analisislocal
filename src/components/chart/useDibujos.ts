@@ -192,6 +192,7 @@ export function useDibujos({
       seleccionado: colocacion?.dibujo.id ?? (arrastre?.clon ? arrastre.vivo.id : seleccionRef.current),
       tiempos: velas.map((vela) => Number(vela.time)),
       cierres: velas.map((vela) => vela.close),
+      velas,
       escala: escalaRef.current,
     });
   };

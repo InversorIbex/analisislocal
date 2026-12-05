@@ -34,6 +34,21 @@ export default defineConfig(() => ({
         rewrite: (ruta) => ruta.replace(/^\/api\/mercado/, ""),
         headers: { "User-Agent": "Mozilla/5.0" },
       },
+      "/api/mercado2": {
+        target: "https://query2.finance.yahoo.com",
+        changeOrigin: true,
+        rewrite: (ruta) => ruta.replace(/^\/api\/mercado2/, ""),
+        headers: { "User-Agent": "Mozilla/5.0" },
+      },
+      "/api/binance": {
+        target: "https://api.binance.com",
+        changeOrigin: true,
+        rewrite: (ruta) => ruta.replace(/^\/api\/binance/, ""),
+      },
+      "/api/twelvedata": { target: "https://api.twelvedata.com", changeOrigin: true, rewrite: (ruta) => ruta.replace(/^\/api\/twelvedata/, "") },
+      "/api/alphavantage": { target: "https://www.alphavantage.co", changeOrigin: true, rewrite: (ruta) => ruta.replace(/^\/api\/alphavantage/, "") },
+      "/api/finnhub": { target: "https://finnhub.io", changeOrigin: true, rewrite: (ruta) => ruta.replace(/^\/api\/finnhub/, "") },
+      "/api/tiingo": { target: "https://api.tiingo.com", changeOrigin: true, rewrite: (ruta) => ruta.replace(/^\/api\/tiingo/, "") },
       "/api/buscar": {
         target: "https://query2.finance.yahoo.com",
         changeOrigin: true,

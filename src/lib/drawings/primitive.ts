@@ -14,6 +14,7 @@ import type {
 import { formatoCambio, formatoPrecio } from "@/lib/chart/format";
 import type { EscalaId } from "@/types/chart";
 import type { Dibujo, EstiloDibujo, PuntoDibujo } from "@/types/drawing";
+import type { Vela } from "@/types/market";
 import { GLIFOS_ICONO } from "@/data/tools";
 import {
   esquinasGirado,
@@ -35,7 +36,16 @@ import {
   type DatosSerie,
   type Impacto,
   type XY,
+  logicoDeTiempo,
+  pasosExtremos,
+  tiempoDeLogico,
+  type Pasos,
+  ajustarAVelas,
+  lineaVwapAnclado,
+  perfilRangoFijo,
 } from "@/lib/drawings/geometry";
+
+import { LOCALE, tr } from "@/i18n";
 
 export interface EscenaDibujo {
   dibujos: readonly Dibujo[];
@@ -44,6 +54,8 @@ export interface EscenaDibujo {
   /** Tiempo (s) y cierre de cada vela, en orden. */
   tiempos: readonly number[];
   cierres: readonly number[];
+  /** Velas completas (VWAP anclado y perfil de volumen de rango fijo). */
+  velas?: readonly Vela[];
   escala: EscalaId;
 }
 
@@ -100,7 +112,7 @@ function extrasLinea(ctx: CanvasRenderingContext2D, dibujo: Dibujo, a: XY, b: XY
   }
   if (dibujo.mostrarInfo) {
     const angulo = (Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI;
-    const texto = `${textoMedida(p0, p1, barras)} · ${angulo.toLocaleString("es-ES", { maximumFractionDigits: 1 })}°`;
+    const texto = `${textoMedida(p0, p1, barras)} · ${angulo.toLocaleString(LOCALE, { maximumFractionDigits: 1 })}°`;
     globo(ctx, texto, (a.x + b.x) / 2, (a.y + b.y) / 2 + 18, dibujo.estilo.color);
   }
 }
@@ -111,7 +123,7 @@ export class CapaDibujos implements ISeriesPrimitive<Time> {
   private pedir: () => void = () => undefined;
   private escena: EscenaDibujo = VACIA;
   private rango: { min: number; max: number } | null = null;
-  private pasos = { inicio: 86400, fin: 86400 };
+  private pasos: Pasos = { inicio: 86400, fin: 86400, ciclo: 86400, plantilla: [86400], mensual: false };
   private readonly vistas: readonly IPrimitivePaneView[];
   private readonly renderizador: IPrimitivePaneRenderer = {
     draw: (target: CanvasRenderingTarget2D) => {
@@ -173,38 +185,12 @@ export class CapaDibujos implements ISeriesPrimitive<Time> {
    * en la zona vacía de la derecha (el futuro), como en TradingView.
    */
   logico(tiempo: number): number | null {
-    const tiempos = this.escena.tiempos;
-    const n = tiempos.length;
-    const primero = tiempos[0];
-    const ultimo = tiempos[n - 1];
-    if (primero === undefined || ultimo === undefined) return null;
-    if (tiempo <= primero) return (tiempo - primero) / this.pasos.inicio;
-    if (tiempo >= ultimo) return n - 1 + (tiempo - ultimo) / this.pasos.fin;
-    let bajo = 0;
-    let alto = n - 1;
-    while (alto - bajo > 1) {
-      const medio = (bajo + alto) >> 1;
-      if ((tiempos[medio] ?? 0) <= tiempo) bajo = medio;
-      else alto = medio;
-    }
-    const t0 = tiempos[bajo] ?? tiempo;
-    const t1 = tiempos[alto] ?? tiempo;
-    return bajo + (t1 === t0 ? 0 : (tiempo - t0) / (t1 - t0));
+    return logicoDeTiempo(this.escena.tiempos, this.pasos, tiempo);
   }
 
   /** Inverso de `logico`: el tiempo que corresponde a una posición lógica. */
   tiempoDe(logico: number): number | null {
-    const tiempos = this.escena.tiempos;
-    const n = tiempos.length;
-    const primero = tiempos[0];
-    const ultimo = tiempos[n - 1];
-    if (primero === undefined || ultimo === undefined) return null;
-    if (logico <= 0) return primero + logico * this.pasos.inicio;
-    if (logico >= n - 1) return ultimo + (logico - (n - 1)) * this.pasos.fin;
-    const bajo = Math.floor(logico);
-    const t0 = tiempos[bajo] ?? primero;
-    const t1 = tiempos[bajo + 1] ?? t0;
-    return t0 + (t1 - t0) * (logico - bajo);
+    return tiempoDeLogico(this.escena.tiempos, this.pasos, logico);
   }
 
   proyectar(punto: PuntoDibujo): XY | null {
@@ -242,9 +228,9 @@ export class CapaDibujos implements ISeriesPrimitive<Time> {
   }
 
   impactar(x: number, y: number, ancho: number, alto: number): Impacto | null {
-    const visibles = this.escena.ocultos
-      ? this.escena.dibujos.filter((dibujo) => dibujo.id === "preview")
-      : this.escena.dibujos;
+    const visibles = (
+      this.escena.ocultos ? this.escena.dibujos.filter((dibujo) => dibujo.id === "preview") : this.escena.dibujos
+    ).map((dibujo) => ajustarAVelas(dibujo, this.escena));
     return buscarImpacto(
       x,
       y,
@@ -269,8 +255,9 @@ export class CapaDibujos implements ISeriesPrimitive<Time> {
       },
       datos: this.escena,
     };
-    for (const dibujo of this.escena.dibujos) {
-      if ((this.escena.ocultos || dibujo.oculto) && dibujo.id !== "preview") continue;
+    for (const original of this.escena.dibujos) {
+      if ((this.escena.ocultos || original.oculto) && original.id !== "preview") continue;
+      const dibujo = ajustarAVelas(original, this.escena);
       ctx.save();
       preparar(ctx, dibujo.estilo);
       pintarForma(ctx, dibujo, entorno);
@@ -306,6 +293,15 @@ function pintarForma(ctx: CanvasRenderingContext2D, dibujo: Dibujo, entorno: Ent
   }
   if (dibujo.tipo === "vertical") {
     trazo(ctx, { x: a.x, y: 0 }, { x: a.x, y: alto });
+    return;
+  }
+  if (dibujo.tipo === "anchored-vwap") {
+    pintarVwapAnclado(ctx, dibujo, a, entorno);
+    return;
+  }
+  if (dibujo.tipo === "fixed-volume-profile") {
+    if (b) pintarPerfilFijo(ctx, dibujo, a, b, entorno);
+    else marca(ctx, a, dibujo.estilo.color);
     return;
   }
   if (dibujo.tipo === "trendline" || dibujo.tipo === "ray") {
@@ -704,7 +700,7 @@ function pintarCanalFib(
     if (color) ctx.strokeStyle = color;
     trazo(ctx, p1, p2);
     ctx.restore();
-    etiqueta(ctx, `${(ratio * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })}%`, ancho - 4, p2.y, color ?? dibujo.estilo.color);
+    etiqueta(ctx, `${(ratio * 100).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}%`, ancho - 4, p2.y, color ?? dibujo.estilo.color);
   }
 }
 
@@ -719,7 +715,7 @@ function textoMedida(origen: PuntoDibujo, destino: PuntoDibujo, contar: Entorno[
       : segundos >= 3600
         ? `${Math.round(segundos / 3600)} h`
         : `${Math.max(1, Math.round(segundos / 60))} min`;
-  return `${formatoCambio.format(diff)} (${formatoCambio.format(pct)}%) · ${barras} barras · ${lapso}`;
+  return tr("{0} ({1}%) · {2} barras · {3}", formatoCambio.format(diff), formatoCambio.format(pct), barras, lapso);
 }
 
 function cabeza(ctx: CanvasRenderingContext2D, a: XY, b: XY): void {
@@ -825,7 +821,7 @@ function pintarFibonacci(
     if (color) ctx.strokeStyle = color;
     trazo(ctx, { x: x1, y: proy.y }, { x: x2, y: proy.y });
     ctx.restore();
-    const texto = `${(ratio * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })}%  ${formatoPrecio.format(precio)}`;
+    const texto = `${(ratio * 100).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}%  ${formatoPrecio.format(precio)}`;
     etiqueta(ctx, texto, x2 - 4, proy.y, color ?? dibujo.estilo.color);
   }
 }
@@ -982,6 +978,72 @@ function globo(ctx: CanvasRenderingContext2D, texto: string, x: number, y: numbe
   ctx.restore();
 }
 
+/** VWAP anclado: línea desde la vela del ancla hasta la última, con su valor a la derecha. */
+function pintarVwapAnclado(ctx: CanvasRenderingContext2D, dibujo: Dibujo, a: XY, entorno: Entorno): void {
+  const valores = lineaVwapAnclado(dibujo, entorno.datos);
+  const linea = valores.map((punto) => entorno.proyectar(punto)).filter((punto): punto is XY => punto !== null);
+  marca(ctx, a, dibujo.estilo.color);
+  if (linea.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(linea[0]!.x, linea[0]!.y);
+  for (let i = 1; i < linea.length; i += 1) ctx.lineTo(linea[i]!.x, linea[i]!.y);
+  ctx.stroke();
+  const ultimo = valores[valores.length - 1];
+  const fin = linea[linea.length - 1]!;
+  if (ultimo) etiqueta(ctx, `VWAP ${formatoPrecio.format(ultimo.price)}`, entorno.ancho - 4, fin.y, dibujo.estilo.color);
+}
+
+/**
+ * Perfil de volumen de rango fijo: caja entre los dos puntos con el volumen de
+ * cada franja de precio (más intenso en la zona de valor del 70 %) y el POC.
+ */
+function pintarPerfilFijo(ctx: CanvasRenderingContext2D, dibujo: Dibujo, a: XY, b: XY, entorno: Entorno): void {
+  const perfil = perfilRangoFijo(dibujo, entorno.datos);
+  const izquierda = Math.min(a.x, b.x);
+  const derecha = Math.max(a.x, b.x);
+  const color = dibujo.estilo.color;
+  ctx.save();
+  ctx.globalAlpha *= 0.06;
+  ctx.fillRect(izquierda, Math.min(a.y, b.y), derecha - izquierda, Math.abs(b.y - a.y));
+  ctx.restore();
+  if (!perfil) return;
+  const anchoMax = Math.max(20, (derecha - izquierda) * 0.6);
+  const y = (precio: number) => entorno.proyectar({ time: dibujo.puntos[0]!.time, price: precio })?.y ?? null;
+  ctx.save();
+  ctx.setLineDash([]);
+  for (let f = 0; f < perfil.filas; f += 1) {
+    const y0 = y(perfil.minimo + perfil.alto * f);
+    const y1 = y(perfil.minimo + perfil.alto * (f + 1));
+    if (y0 === null || y1 === null) continue;
+    const arriba = Math.min(y0, y1) + 0.5;
+    const alto = Math.max(1, Math.abs(y0 - y1) - 1);
+    const total = (perfil.sube[f] ?? 0) + (perfil.baja[f] ?? 0);
+    const enZona = f >= perfil.zonaValor.desde && f <= perfil.zonaValor.hasta;
+    const anchoSube = ((perfil.sube[f] ?? 0) / perfil.mayor) * anchoMax;
+    const anchoTotal = (total / perfil.mayor) * anchoMax;
+    ctx.globalAlpha = enZona ? 0.6 : 0.25;
+    ctx.fillStyle = "#089981";
+    ctx.fillRect(izquierda, arriba, anchoSube, alto);
+    ctx.fillStyle = "#f23645";
+    ctx.fillRect(izquierda + anchoSube, arriba, anchoTotal - anchoSube, alto);
+  }
+  const yPoc = y(perfil.minimo + perfil.alto * (perfil.poc + 0.5));
+  if (yPoc !== null) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#ff9800";
+    ctx.lineWidth = 2;
+    trazo(ctx, { x: izquierda, y: yPoc }, { x: derecha, y: yPoc });
+    textoSuelto(ctx, "POC", derecha + 4, yPoc + 4, "#ff9800");
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.setLineDash([4, 3]);
+  ctx.globalAlpha *= 0.7;
+  ctx.strokeStyle = color;
+  ctx.strokeRect(izquierda, Math.min(a.y, b.y), derecha - izquierda, Math.abs(b.y - a.y));
+  ctx.restore();
+}
+
 function pintarAsas(ctx: CanvasRenderingContext2D, dibujo: Dibujo, proyectar: (punto: PuntoDibujo) => XY | null): void {
   if (TRAZO_LIBRE.has(dibujo.tipo)) {
     // En los pinceles no hay asas: se marca el recuadro que ocupa el trazo.
@@ -1019,19 +1081,6 @@ function pintarAsas(ctx: CanvasRenderingContext2D, dibujo: Dibujo, proyectar: (p
     ctx.stroke();
   }
   ctx.restore();
-}
-
-/** Paso habitual entre velas al principio y al final (el menor de los últimos, para saltar fines de semana). */
-function pasosExtremos(tiempos: readonly number[]): { inicio: number; fin: number } {
-  const menor = (desde: number, hasta: number) => {
-    let paso = Number.POSITIVE_INFINITY;
-    for (let i = Math.max(1, desde); i < Math.min(tiempos.length, hasta); i += 1) {
-      const delta = (tiempos[i] ?? 0) - (tiempos[i - 1] ?? 0);
-      if (delta > 0) paso = Math.min(paso, delta);
-    }
-    return Number.isFinite(paso) ? paso : 86400;
-  };
-  return { inicio: menor(1, 21), fin: menor(tiempos.length - 20, tiempos.length) };
 }
 
 /** Herramientas de las secciones «Pinceles», «Flechas», «Formas», canales, Gann, iconos… */
@@ -1128,7 +1177,7 @@ function pintarAvanzado(
     ctx.arc(a.x, a.y, radio, 0, -angulo, angulo > 0);
     ctx.stroke();
     ctx.restore();
-    textoSuelto(ctx, `${((angulo * 180) / Math.PI).toLocaleString("es-ES", { maximumFractionDigits: 1 })}°`, a.x + radio + 2, a.y - 2, color);
+    textoSuelto(ctx, `${((angulo * 180) / Math.PI).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}°`, a.x + radio + 2, a.y - 2, color);
     return true;
   }
   if (dibujo.tipo === "callout") {

@@ -12,6 +12,8 @@ import {
   useEstadoGuardado,
 } from "@/lib/almacen";
 
+import { tr } from "@/i18n";
+
 const URL_LANZAMIENTOS = "https://github.com/InversorIbex/analisislocal/releases/latest";
 const CLAVE_AVISO = "vistalocal.aviso.aceptado";
 const CLAVE_OMITIDA = "vistalocal.actualizacion.omitida";
@@ -98,7 +100,7 @@ function Ventana({
           {onCerrar ? (
             <button
               type="button"
-              aria-label="Cerrar"
+              aria-label={tr("Cerrar")}
               onClick={onCerrar}
               className="flex h-7 w-7 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text"
             >
@@ -112,6 +114,27 @@ function Ventana({
   );
 }
 
+/** Enlace que se abre en el navegador del sistema (en la app de escritorio no hay pestañas). */
+function EnlaceExterno({ url, children }: { url: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={url}
+      className="text-tv-accent hover:underline"
+      onClick={async (evento) => {
+        evento.preventDefault();
+        try {
+          const { openUrl } = await import("@tauri-apps/plugin-opener");
+          await openUrl(url);
+        } catch {
+          window.open(url, "_blank", "noopener");
+        }
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 // ── Aviso legal (la primera vez y desde la barra inferior) ───────────────
 
 function AvisoLegal() {
@@ -121,30 +144,37 @@ function AvisoLegal() {
     fijarDialogo(null);
   };
   return (
-    <Ventana titulo="Antes de empezar" onCerrar={aceptado ? () => fijarDialogo(null) : undefined}>
+    <Ventana titulo={tr("Antes de empezar")} onCerrar={aceptado ? () => fijarDialogo(null) : undefined}>
       <div className="flex flex-col gap-3 overflow-y-auto px-5 pb-2 text-[13px] leading-relaxed">
         <p>
-          <b>VistaLocal</b> es una aplicación gratuita para hacer análisis técnico en tu ordenador.
+          <b>{tr("VistaLocal")}</b> {" "}{tr("es una aplicación gratuita para hacer análisis técnico en tu ordenador.")}
         </p>
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-tv-text/90">
           <li>
-            Los precios se obtienen de <b>Yahoo Finance</b>, un servicio gratuito ajeno a VistaLocal. Pueden llevar{" "}
-            <b>unos 15 minutos de retraso</b>, tener errores o dejar de estar disponibles.
+            {tr("Los precios se obtienen de")}{" "} <b>{tr("Yahoo Finance")}</b>{tr(", un servicio gratuito ajeno a VistaLocal. Pueden llevar")}{" "}
+            <b>{tr("unos 15 minutos de retraso")}</b>{tr(", tener errores o dejar de estar disponibles.")}
           </li>
           <li>
-            Nada de lo que muestra la app es <b>asesoramiento financiero</b> ni una recomendación de compra o venta.
-            Invertir conlleva riesgo de pérdida; las decisiones son tuyas.
+            {tr("Nada de lo que muestra la app es")}{" "} <b>{tr("asesoramiento financiero")}</b> {" "}{tr("ni una recomendación de compra o venta. Invertir conlleva riesgo de pérdida; las decisiones son tuyas.")}
           </li>
           <li>
-            Tus gráficos, dibujos, indicadores y listas se guardan <b>solo en tu ordenador</b>
+            {tr("Tus gráficos, dibujos, indicadores y listas se guardan")}{" "} <b>{tr("solo en tu ordenador")}</b>
             {guardaEnDisco() && carpetaDatos() ? (
               <>
-                , en <code className="rounded bg-tv-bg px-1">{carpetaDatos()}</code>
+                {tr(", en")}{" "} <code className="rounded bg-tv-bg px-1">{carpetaDatos()}</code>
               </>
             ) : null}
-            . No hay cuentas ni se envía nada a ningún servidor.
+            {tr(". No hay cuentas ni se envía nada a ningún servidor.")}
           </li>
-          <li>Se ofrece tal cual, sin garantías. Haz copias de seguridad de vez en cuando (Configuración → Tus datos).</li>
+          <li>{tr("Se ofrece tal cual, sin garantías. Haz copias de seguridad de vez en cuando (Configuración → Tus datos).")}</li>
+          <li>
+            {tr("Es")}{" "} <b>{tr("software libre")}</b> {" "}{tr("(licencia GNU GPL v3.0): puedes usarlo, modificarlo y compartirlo. Código en")}{" "}
+            <EnlaceExterno url="https://github.com/InversorIbex/analisislocal">github.com/InversorIbex/analisislocal</EnlaceExterno>.
+          </li>
+          <li className="text-[12px] text-tv-muted">
+            {tr("Componentes de terceros: motor de gráficos Lightweight Charts™ © TradingView, Inc. (Apache 2.0,")}{" "}
+            <EnlaceExterno url="https://www.tradingview.com/">tradingview.com</EnlaceExterno>).
+          </li>
         </ul>
       </div>
       <footer className="flex justify-end border-t border-tv-border px-5 py-3">
@@ -154,7 +184,7 @@ function AvisoLegal() {
           onClick={aceptar}
           className="rounded bg-tv-accent px-4 py-1.5 text-[13px] font-medium text-white hover:brightness-110"
         >
-          {aceptado ? "Cerrar" : "Entendido"}
+          {aceptado ? tr("Cerrar") : tr("Entendido")}
         </button>
       </footer>
     </Ventana>
@@ -173,9 +203,9 @@ function TusDatos() {
     setOcupado(true);
     try {
       const ruta = await exportarCopia();
-      setMensaje({ texto: `Copia guardada en ${ruta}` });
+      setMensaje({ texto: tr("Copia guardada en {0}", ruta) });
     } catch (error) {
-      setMensaje({ texto: `No se ha podido exportar: ${String(error)}`, error: true });
+      setMensaje({ texto: tr("No se ha podido exportar: {0}", String(error)), error: true });
     } finally {
       setOcupado(false);
     }
@@ -184,7 +214,7 @@ function TusDatos() {
   const importar = async (archivo: File) => {
     if (
       !window.confirm(
-        "Se sustituirán tus dibujos, indicadores y listas actuales por los de la copia.\n\nAntes se guarda automáticamente una copia de lo que tienes ahora. ¿Continuar?",
+        tr("Se sustituirán tus dibujos, indicadores y listas actuales por los de la copia.\n\nAntes se guarda automáticamente una copia de lo que tienes ahora. ¿Continuar?"),
       )
     ) {
       return;
@@ -192,7 +222,7 @@ function TusDatos() {
     setOcupado(true);
     try {
       const total = await importarCopia(await archivo.text());
-      setMensaje({ texto: `Copia restaurada (${total} elementos). Recargando…` });
+      setMensaje({ texto: tr("Copia restaurada ({0} elementos). Recargando…", total) });
       window.setTimeout(() => window.location.reload(), 700);
     } catch (error) {
       setMensaje({ texto: error instanceof Error ? error.message : String(error), error: true });
@@ -204,43 +234,41 @@ function TusDatos() {
     "rounded border border-tv-border px-3 py-1.5 text-[13px] hover:bg-tv-hover disabled:pointer-events-none disabled:opacity-50";
 
   return (
-    <Ventana titulo="Tus datos" onCerrar={() => fijarDialogo(null)}>
+    <Ventana titulo={tr("Tus datos")} onCerrar={() => fijarDialogo(null)}>
       <div className="flex flex-col gap-4 overflow-y-auto px-5 pb-4 text-[13px]">
         <section>
-          <h3 className="mb-1 font-medium">Dónde se guardan</h3>
+          <h3 className="mb-1 font-medium">{tr("Dónde se guardan")}</h3>
           {enDisco ? (
             <>
               <p className="text-tv-muted">
-                Todo se guarda automáticamente en tu ordenador, en archivos dentro de esta carpeta:
+                {tr("Todo se guarda automáticamente en tu ordenador, en archivos dentro de esta carpeta:")}
               </p>
               <p className="mt-1.5 rounded bg-tv-bg px-2 py-1.5 font-mono text-[12px] break-all">{carpetaDatos()}</p>
               <button type="button" className={`${boton} mt-2`} onClick={() => void abrirCarpeta(false)}>
-                Abrir carpeta
+                {tr("Abrir carpeta")}
               </button>
             </>
           ) : (
             <p className="text-tv-muted">
-              En la versión de navegador los datos se guardan en el almacenamiento del navegador. En la app instalada se
-              guardan en archivos en <i>Documentos\VistaLocal</i>.
+              {tr("En la versión de navegador los datos se guardan en el almacenamiento del navegador. En la app instalada se guardan en archivos en")}{" "} <i>{tr("Documentos\\VistaLocal")}</i>.
             </p>
           )}
         </section>
         <section>
-          <h3 className="mb-1 font-medium">Copia de seguridad</h3>
+          <h3 className="mb-1 font-medium">{tr("Copia de seguridad")}</h3>
           <p className="text-tv-muted">
-            Un único archivo con todos tus dibujos, indicadores, listas y ajustes. Sirve para guardarlo aparte o para
-            pasarlo a otro ordenador.
+            {tr("Un único archivo con todos tus dibujos, indicadores, listas y ajustes. Sirve para guardarlo aparte o para pasarlo a otro ordenador.")}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className={boton} disabled={ocupado} onClick={() => void exportar()}>
-              Exportar copia
+              {tr("Exportar copia")}
             </button>
             <button type="button" className={boton} disabled={ocupado} onClick={() => archivoRef.current?.click()}>
-              Importar copia…
+              {tr("Importar copia…")}
             </button>
             {enDisco ? (
               <button type="button" className={boton} onClick={() => void abrirCarpeta(true)}>
-                Ver copias guardadas
+                {tr("Ver copias guardadas")}
               </button>
             ) : null}
           </div>
@@ -277,9 +305,9 @@ function AvisoGuardado() {
       <span className="text-tv-down">⚠</span>
       <span className="flex-1">{error}</span>
       <button type="button" className="text-tv-accent hover:underline" onClick={abrirTusDatos}>
-        Copia de seguridad
+        {tr("Copia de seguridad")}
       </button>
-      <button type="button" aria-label="Ocultar" className="text-tv-muted hover:text-tv-text" onClick={() => setOculto(error)}>
+      <button type="button" aria-label={tr("Ocultar")} className="text-tv-muted hover:text-tv-text" onClick={() => setOculto(error)}>
         <IconoCerrar size={14} />
       </button>
     </div>
@@ -321,9 +349,9 @@ function AvisoActualizacion() {
   return (
     <div className="fixed right-3 bottom-9 z-[75] flex w-[320px] flex-col gap-2 rounded-md border border-tv-accent/60 bg-tv-panel px-4 py-3 text-[13px] shadow-2xl shadow-black/50">
       <p>
-        <b>Hay una versión nueva: {nueva}</b>
+        <b>{tr("Hay una versión nueva:")}{" "} {nueva}</b>
         <br />
-        <span className="text-tv-muted">Tienes la {VERSION}. Al instalarla conservas todos tus datos.</span>
+        <span className="text-tv-muted">{tr("Tienes la")}{" "} {VERSION}{tr(". Al instalarla conservas todos tus datos.")}</span>
       </p>
       <div className="flex justify-end gap-2">
         <button
@@ -334,14 +362,14 @@ function AvisoActualizacion() {
             setNueva(null);
           }}
         >
-          Ahora no
+          {tr("Ahora no")}
         </button>
         <button
           type="button"
           className="rounded bg-tv-accent px-3 py-1 font-medium text-white hover:brightness-110"
           onClick={() => void abrirEnlace(URL_LANZAMIENTOS)}
         >
-          Descargar
+          {tr("Descargar")}
         </button>
       </div>
     </div>
@@ -356,10 +384,10 @@ export function IndicadorGuardado() {
     <button
       type="button"
       onClick={abrirTusDatos}
-      title={enDisco ? `Tus datos se guardan en ${carpetaDatos()}` : "Tus datos se guardan en este navegador"}
+      title={enDisco ? tr("Tus datos se guardan en {0}", carpetaDatos()) : tr("Tus datos se guardan en este navegador")}
       className={`hover:text-tv-text ${error ? "text-tv-down" : ""}`}
     >
-      {error ? "⚠ Sin guardar" : guardando ? "Guardando…" : enDisco ? "Guardado en tu PC" : "Guardado en el navegador"}
+      {error ? tr("⚠ Sin guardar") : guardando ? tr("Guardando…") : enDisco ? tr("Guardado en tu PC") : tr("Guardado en el navegador")}
     </button>
   );
 }

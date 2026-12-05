@@ -1,5 +1,7 @@
 import type { Dibujo } from "@/types/drawing";
 
+import { tr } from "@/i18n";
+
 export type TemporalidadId =
   | "1m"
   | "5m"
@@ -79,6 +81,8 @@ export type HerramientaId =
   | "flat-top-bottom"
   | "disjoint-channel"
   | "regression"
+  | "anchored-vwap"
+  | "fixed-volume-profile"
   | "schiff-pitchfork"
   | "modified-schiff"
   // Gann y Fibonacci
@@ -124,6 +128,10 @@ export interface IndicadorActivo {
   /** Eje vertical fijo del panel (osciladores). Sin él, la escala se ajusta sola a los datos. */
   eje?: { min: number; max: number };
   oculto?: boolean;
+  /** Calcular con velas de una temporalidad mayor (p. ej. SMA 200 diaria en un gráfico de 1 hora). */
+  temporalidad?: TemporalidadId;
+  /** Símbolo de referencia (fuerza relativa). Vacío = el índice de su bolsa. */
+  simbolo?: string;
 }
 
 export type TrazoLinea = "solid" | "dashed" | "dotted";
@@ -137,6 +145,13 @@ export interface EstiloLineaIndicador {
 
 export type Iman = "off" | "weak" | "strong";
 
+export interface OpcionComparacion {
+  /** Velas en vez de línea. */
+  velas?: boolean;
+  /** En su propio eje (a la izquierda) con su precio real, en vez de compartir el del gráfico. */
+  izquierda?: boolean;
+}
+
 export interface EstadoGrafico {
   ticker: string;
   temporalidad: TemporalidadId;
@@ -144,6 +159,8 @@ export interface EstadoGrafico {
   escala: EscalaId;
   cuadricula: boolean;
   comparaciones: string[];
+  /** Cómo se dibuja cada símbolo comparado (por ticker). */
+  opcionesComparacion?: Record<string, OpcionComparacion>;
   dibujos: Dibujo[];
   indicadores: IndicadorActivo[];
 }
@@ -177,19 +194,19 @@ export const TEMPORALIDADES_RAPIDAS: TemporalidadId[] = [
 ];
 
 export const TIPOS_GRAFICO: { id: TipoGraficoId; etiqueta: string }[] = [
-  { id: "bars", etiqueta: "Barras" },
-  { id: "candles", etiqueta: "Velas" },
-  { id: "hollow", etiqueta: "Velas huecas" },
-  { id: "heikin", etiqueta: "Heikin Ashi" },
-  { id: "line", etiqueta: "Línea" },
-  { id: "area", etiqueta: "Área" },
-  { id: "baseline", etiqueta: "Línea base" },
+  { id: "bars", etiqueta: tr("Barras") },
+  { id: "candles", etiqueta: tr("Velas") },
+  { id: "hollow", etiqueta: tr("Velas huecas") },
+  { id: "heikin", etiqueta: tr("Heikin Ashi") },
+  { id: "line", etiqueta: tr("Línea") },
+  { id: "area", etiqueta: tr("Área") },
+  { id: "baseline", etiqueta: tr("Línea base") },
 ];
 
 export const ESCALAS: { id: EscalaId; etiqueta: string }[] = [
-  { id: "normal", etiqueta: "Normal" },
-  { id: "percentage", etiqueta: "Porcentual" },
-  { id: "logarithmic", etiqueta: "Logarítmica" },
+  { id: "normal", etiqueta: tr("Normal") },
+  { id: "percentage", etiqueta: tr("Porcentual") },
+  { id: "logarithmic", etiqueta: tr("Logarítmica") },
 ];
 
 export const COLORES_COMPARACION = ["#f2a900", "#ab47bc", "#42a5f5"] as const;

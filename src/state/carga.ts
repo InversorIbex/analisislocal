@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from "react";
 
+import { tr } from "@/i18n";
+
 export interface EstadoCarga {
   fase: "inicial" | "cargando" | "listo" | "error" | "sin-conexion";
   texto: string;
 }
 
-const INICIAL: EstadoCarga = { fase: "inicial", texto: "Yahoo Finance" };
+const INICIAL: EstadoCarga = { fase: "inicial", texto: tr("Yahoo Finance") };
 let carga: EstadoCarga = INICIAL;
 const oyentes = new Set<() => void>();
 

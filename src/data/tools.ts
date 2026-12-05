@@ -1,5 +1,7 @@
 import type { HerramientaId } from "@/types/chart";
 
+import { tr } from "@/i18n";
+
 export interface DefinicionHerramienta {
   id: HerramientaId;
   nombre: string;
@@ -25,169 +27,176 @@ function grupo(id: string, nombre: string, secciones: SeccionDibujo[]): GrupoDib
 }
 
 export const HERRAMIENTAS_CURSOR: DefinicionHerramienta[] = [
-  { id: "crosshair", nombre: "Cruz" },
-  { id: "cursor", nombre: "Puntero" },
+  { id: "crosshair", nombre: tr("Cruz") },
+  { id: "cursor", nombre: tr("Puntero") },
 ];
 
 /** Herramientas sueltas de la parte baja de la barra (regla y lupa), como en TradingView. */
-export const HERRAMIENTA_MEDIR: DefinicionHerramienta = { id: "measure", nombre: "Medir" };
-export const HERRAMIENTA_ZOOM: DefinicionHerramienta = { id: "zoom", nombre: "Ampliar: arrastra un rectángulo" };
+export const HERRAMIENTA_MEDIR: DefinicionHerramienta = { id: "measure", nombre: tr("Medir") };
+export const HERRAMIENTA_ZOOM: DefinicionHerramienta = { id: "zoom", nombre: tr("Ampliar: arrastra un rectángulo") };
 
 export const GRUPOS_DIBUJO: GrupoDibujo[] = [
-  grupo("tendencia", "Líneas", [
+  grupo("tendencia", tr("Líneas"), [
     {
-      nombre: "Líneas",
+      nombre: tr("Líneas"),
       herramientas: [
-        { id: "trendline", nombre: "Línea de tendencia", atajo: "Alt+T" },
-        { id: "ray", nombre: "Rayo" },
-        { id: "info-line", nombre: "Línea de información" },
-        { id: "extended", nombre: "Línea extendida" },
-        { id: "trend-angle", nombre: "Ángulo de tendencia" },
-        { id: "horizontal", nombre: "Línea horizontal", atajo: "Alt+H" },
-        { id: "horizontal-ray", nombre: "Rayo horizontal" },
-        { id: "vertical", nombre: "Línea vertical", atajo: "Alt+V" },
-        { id: "crossline", nombre: "Cruz de precio y tiempo" },
+        { id: "trendline", nombre: tr("Línea de tendencia"), atajo: "Alt+T" },
+        { id: "ray", nombre: tr("Rayo") },
+        { id: "info-line", nombre: tr("Línea de información") },
+        { id: "extended", nombre: tr("Línea extendida") },
+        { id: "trend-angle", nombre: tr("Ángulo de tendencia") },
+        { id: "horizontal", nombre: tr("Línea horizontal"), atajo: "Alt+H" },
+        { id: "horizontal-ray", nombre: tr("Rayo horizontal") },
+        { id: "vertical", nombre: tr("Línea vertical"), atajo: "Alt+V" },
+        { id: "crossline", nombre: tr("Cruz de precio y tiempo") },
       ],
     },
     {
-      nombre: "Canales",
+      nombre: tr("Canales"),
       herramientas: [
-        { id: "channel", nombre: "Canal paralelo" },
-        { id: "regression", nombre: "Tendencia de regresión" },
-        { id: "flat-top-bottom", nombre: "Techo/suelo plano" },
-        { id: "disjoint-channel", nombre: "Canal disjunto" },
+        { id: "channel", nombre: tr("Canal paralelo") },
+        { id: "regression", nombre: tr("Tendencia de regresión") },
+        { id: "flat-top-bottom", nombre: tr("Techo/suelo plano") },
+        { id: "disjoint-channel", nombre: tr("Canal disjunto") },
       ],
     },
     {
-      nombre: "Horquillas",
+      nombre: tr("Horquillas"),
       herramientas: [
-        { id: "pitchfork", nombre: "Horquilla de Andrews" },
-        { id: "schiff-pitchfork", nombre: "Horquilla de Schiff" },
-        { id: "modified-schiff", nombre: "Horquilla de Schiff modificada" },
-      ],
-    },
-  ]),
-  grupo("fibonacci", "Gann y Fibonacci", [
-    {
-      nombre: "Fibonacci",
-      herramientas: [
-        { id: "fib-retracement", nombre: "Retroceso de Fibonacci", atajo: "Alt+F" },
-        { id: "fib-extension", nombre: "Extensión de Fibonacci" },
-        { id: "fib-channel", nombre: "Canal de Fibonacci" },
-        { id: "fib-timezone", nombre: "Zonas temporales de Fibonacci" },
-        { id: "fib-fan", nombre: "Abanico de resistencia de Fibonacci" },
-        { id: "fib-circles", nombre: "Círculos de Fibonacci" },
-        { id: "fib-arcs", nombre: "Arcos de Fibonacci" },
-      ],
-    },
-    {
-      nombre: "Gann",
-      herramientas: [
-        { id: "gann-box", nombre: "Caja de Gann" },
-        { id: "gann-fan", nombre: "Abanico de Gann" },
+        { id: "pitchfork", nombre: tr("Horquilla de Andrews") },
+        { id: "schiff-pitchfork", nombre: tr("Horquilla de Schiff") },
+        { id: "modified-schiff", nombre: tr("Horquilla de Schiff modificada") },
       ],
     },
   ]),
-  grupo("patrones", "Patrones", [
+  grupo("fibonacci", tr("Gann y Fibonacci"), [
     {
-      nombre: "Patrones de gráfico",
+      nombre: tr("Fibonacci"),
       herramientas: [
-        { id: "xabcd", nombre: "Patrón XABCD (armónico)" },
-        { id: "cypher", nombre: "Patrón Cypher" },
-        { id: "head-shoulders", nombre: "Hombro-cabeza-hombro" },
-        { id: "abcd", nombre: "Patrón ABCD" },
-        { id: "triangle-pattern", nombre: "Patrón triángulo" },
-        { id: "three-drives", nombre: "Patrón de tres impulsos" },
+        { id: "fib-retracement", nombre: tr("Retroceso de Fibonacci"), atajo: "Alt+F" },
+        { id: "fib-extension", nombre: tr("Extensión de Fibonacci") },
+        { id: "fib-channel", nombre: tr("Canal de Fibonacci") },
+        { id: "fib-timezone", nombre: tr("Zonas temporales de Fibonacci") },
+        { id: "fib-fan", nombre: tr("Abanico de resistencia de Fibonacci") },
+        { id: "fib-circles", nombre: tr("Círculos de Fibonacci") },
+        { id: "fib-arcs", nombre: tr("Arcos de Fibonacci") },
       ],
     },
     {
-      nombre: "Ondas de Elliott",
+      nombre: tr("Gann"),
       herramientas: [
-        { id: "elliott", nombre: "Onda de impulso (12345)" },
-        { id: "elliott-correction", nombre: "Onda correctiva (ABC)" },
-        { id: "elliott-triangle", nombre: "Onda triangular (ABCDE)" },
-        { id: "elliott-combo", nombre: "Combinación doble (WXY)" },
-      ],
-    },
-  ]),
-  grupo("prevision", "Previsión y medición", [
-    {
-      nombre: "Previsión",
-      herramientas: [
-        { id: "long", nombre: "Posición larga" },
-        { id: "short", nombre: "Posición corta" },
-      ],
-    },
-    {
-      nombre: "Medición",
-      herramientas: [
-        { id: "price-range", nombre: "Rango de precio" },
-        { id: "date-range", nombre: "Rango de fechas" },
-        { id: "date-price-range", nombre: "Rango de fechas y precio" },
+        { id: "gann-box", nombre: tr("Caja de Gann") },
+        { id: "gann-fan", nombre: tr("Abanico de Gann") },
       ],
     },
   ]),
-  grupo("formas", "Formas geométricas", [
+  grupo("patrones", tr("Patrones"), [
     {
-      nombre: "Pinceles",
+      nombre: tr("Patrones de gráfico"),
       herramientas: [
-        { id: "brush", nombre: "Pincel" },
-        { id: "highlighter", nombre: "Rotulador" },
+        { id: "xabcd", nombre: tr("Patrón XABCD (armónico)") },
+        { id: "cypher", nombre: tr("Patrón Cypher") },
+        { id: "head-shoulders", nombre: tr("Hombro-cabeza-hombro") },
+        { id: "abcd", nombre: tr("Patrón ABCD") },
+        { id: "triangle-pattern", nombre: tr("Patrón triángulo") },
+        { id: "three-drives", nombre: tr("Patrón de tres impulsos") },
       ],
     },
     {
-      nombre: "Flechas",
+      nombre: tr("Ondas de Elliott"),
       herramientas: [
-        { id: "arrow-marker", nombre: "Marcador de flecha" },
-        { id: "arrow", nombre: "Flecha" },
-        { id: "arrow-up", nombre: "Marca de flecha arriba" },
-        { id: "arrow-down", nombre: "Marca de flecha abajo" },
-      ],
-    },
-    {
-      nombre: "Formas",
-      herramientas: [
-        { id: "rectangle", nombre: "Rectángulo" },
-        { id: "rotated-rectangle", nombre: "Rectángulo girado" },
-        { id: "path", nombre: "Trayecto (doble clic para terminar)" },
-        { id: "circle", nombre: "Círculo" },
-        { id: "ellipse", nombre: "Elipse" },
-        { id: "polyline", nombre: "Polilínea (doble clic para terminar)" },
-        { id: "triangle", nombre: "Triángulo" },
-        { id: "arc", nombre: "Arco" },
-        { id: "curve", nombre: "Curva" },
-        { id: "double-curve", nombre: "Curva doble" },
+        { id: "elliott", nombre: tr("Onda de impulso (12345)") },
+        { id: "elliott-correction", nombre: tr("Onda correctiva (ABC)") },
+        { id: "elliott-triangle", nombre: tr("Onda triangular (ABCDE)") },
+        { id: "elliott-combo", nombre: tr("Combinación doble (WXY)") },
       ],
     },
   ]),
-  grupo("anotacion", "Anotaciones", [
+  grupo("prevision", tr("Previsión y medición"), [
     {
-      nombre: "Texto",
+      nombre: tr("Previsión"),
       herramientas: [
-        { id: "text", nombre: "Texto" },
-        { id: "note", nombre: "Nota" },
-        { id: "callout", nombre: "Globo de texto" },
-        { id: "price-label", nombre: "Etiqueta de precio" },
-        { id: "flag", nombre: "Bandera" },
+        { id: "long", nombre: tr("Posición larga") },
+        { id: "short", nombre: tr("Posición corta") },
+      ],
+    },
+    {
+      nombre: tr("Volumen"),
+      herramientas: [
+        { id: "anchored-vwap", nombre: tr("VWAP anclado") },
+        { id: "fixed-volume-profile", nombre: tr("Perfil de volumen de rango fijo") },
+      ],
+    },
+    {
+      nombre: tr("Medición"),
+      herramientas: [
+        { id: "price-range", nombre: tr("Rango de precio") },
+        { id: "date-range", nombre: tr("Rango de fechas") },
+        { id: "date-price-range", nombre: tr("Rango de fechas y precio") },
       ],
     },
   ]),
-  grupo("iconos", "Iconos", [
+  grupo("formas", tr("Formas geométricas"), [
     {
-      nombre: "Iconos",
+      nombre: tr("Pinceles"),
       herramientas: [
-        { id: "icon-heart", nombre: "Corazón" },
-        { id: "icon-star", nombre: "Estrella" },
-        { id: "icon-check", nombre: "Visto bueno" },
-        { id: "icon-cross", nombre: "Aspa" },
-        { id: "icon-thumb-up", nombre: "Pulgar arriba" },
-        { id: "icon-thumb-down", nombre: "Pulgar abajo" },
-        { id: "icon-fire", nombre: "Fuego" },
-        { id: "icon-rocket", nombre: "Cohete" },
-        { id: "icon-bell", nombre: "Campana" },
-        { id: "icon-warning", nombre: "Atención" },
-        { id: "icon-money", nombre: "Dinero" },
-        { id: "icon-target", nombre: "Diana" },
+        { id: "brush", nombre: tr("Pincel") },
+        { id: "highlighter", nombre: tr("Rotulador") },
+      ],
+    },
+    {
+      nombre: tr("Flechas"),
+      herramientas: [
+        { id: "arrow-marker", nombre: tr("Marcador de flecha") },
+        { id: "arrow", nombre: tr("Flecha") },
+        { id: "arrow-up", nombre: tr("Marca de flecha arriba") },
+        { id: "arrow-down", nombre: tr("Marca de flecha abajo") },
+      ],
+    },
+    {
+      nombre: tr("Formas"),
+      herramientas: [
+        { id: "rectangle", nombre: tr("Rectángulo") },
+        { id: "rotated-rectangle", nombre: tr("Rectángulo girado") },
+        { id: "path", nombre: tr("Trayecto (doble clic para terminar)") },
+        { id: "circle", nombre: tr("Círculo") },
+        { id: "ellipse", nombre: tr("Elipse") },
+        { id: "polyline", nombre: tr("Polilínea (doble clic para terminar)") },
+        { id: "triangle", nombre: tr("Triángulo") },
+        { id: "arc", nombre: tr("Arco") },
+        { id: "curve", nombre: tr("Curva") },
+        { id: "double-curve", nombre: tr("Curva doble") },
+      ],
+    },
+  ]),
+  grupo("anotacion", tr("Anotaciones"), [
+    {
+      nombre: tr("Texto"),
+      herramientas: [
+        { id: "text", nombre: tr("Texto") },
+        { id: "note", nombre: tr("Nota") },
+        { id: "callout", nombre: tr("Globo de texto") },
+        { id: "price-label", nombre: tr("Etiqueta de precio") },
+        { id: "flag", nombre: tr("Bandera") },
+      ],
+    },
+  ]),
+  grupo("iconos", tr("Iconos"), [
+    {
+      nombre: tr("Iconos"),
+      herramientas: [
+        { id: "icon-heart", nombre: tr("Corazón") },
+        { id: "icon-star", nombre: tr("Estrella") },
+        { id: "icon-check", nombre: tr("Visto bueno") },
+        { id: "icon-cross", nombre: tr("Aspa") },
+        { id: "icon-thumb-up", nombre: tr("Pulgar arriba") },
+        { id: "icon-thumb-down", nombre: tr("Pulgar abajo") },
+        { id: "icon-fire", nombre: tr("Fuego") },
+        { id: "icon-rocket", nombre: tr("Cohete") },
+        { id: "icon-bell", nombre: tr("Campana") },
+        { id: "icon-warning", nombre: tr("Atención") },
+        { id: "icon-money", nombre: tr("Dinero") },
+        { id: "icon-target", nombre: tr("Diana") },
       ],
     },
   ]),

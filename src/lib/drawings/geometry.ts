@@ -2,6 +2,11 @@ import { GLIFOS_ICONO } from "@/data/tools";
 import { predeterminado } from "@/lib/drawings/predeterminados";
 import type { HerramientaId } from "@/types/chart";
 import type { Dibujo, EstiloDibujo, NivelDibujo, PuntoDibujo } from "@/types/drawing";
+import type { Vela } from "@/types/market";
+import { vwapAnclado } from "@/lib/chart/calcular";
+import { calcularPerfil, type Perfil } from "@/lib/chart/perfilVolumen";
+
+import { tr } from "@/i18n";
 
 export interface XY {
   x: number;
@@ -13,10 +18,11 @@ export interface Impacto {
   parte: "cuerpo" | number;
 }
 
-/** Datos de la serie que algunas herramientas necesitan (regresión). */
+/** Datos de la serie que algunas herramientas necesitan (regresión, VWAP anclado, perfil de volumen). */
 export interface DatosSerie {
   tiempos: readonly number[];
   cierres: readonly number[];
+  velas?: readonly Vela[];
 }
 
 const UMBRAL = 6;
@@ -28,6 +34,8 @@ export const MULTIPUNTO = new Set<HerramientaId>(["path", "polyline"]);
 export const TRAZO_LIBRE = new Set<HerramientaId>(["brush", "highlighter"]);
 
 const DIBUJO = new Set<HerramientaId>([
+  "anchored-vwap",
+  "fixed-volume-profile",
   "trendline",
   "ray",
   "horizontal",
@@ -104,7 +112,7 @@ export const PATRONES: Partial<Record<HerramientaId, { puntos: number; etiquetas
   "elliott-correction": { puntos: 4, etiquetas: ["0", "A", "B", "C"] },
   "elliott-triangle": { puntos: 6, etiquetas: ["0", "A", "B", "C", "D", "E"] },
   "elliott-combo": { puntos: 4, etiquetas: ["0", "W", "X", "Y"] },
-  "head-shoulders": { puntos: 7, etiquetas: ["", "Hombro izq.", "", "Cabeza", "", "Hombro der.", ""] },
+  "head-shoulders": { puntos: 7, etiquetas: ["", tr("Hombro izq."), "", "Cabeza", "", tr("Hombro der."), ""] },
 };
 
 export const HORQUILLAS = new Set<HerramientaId>(["pitchfork", "schiff-pitchfork", "modified-schiff"]);
@@ -198,6 +206,7 @@ export function puntosNecesarios(tipo: HerramientaId): number {
     tipo === "arrow-up" ||
     tipo === "arrow-down" ||
     tipo === "flag" ||
+    tipo === "anchored-vwap" ||
     esIcono(tipo)
   ) {
     return 1;
@@ -233,6 +242,11 @@ export function estiloInicial(tipo: HerramientaId): EstiloDibujo {
     opacidad = 45;
   } else if (tipo === "brush") color = "#f23645";
   else if (tipo === "arrow-marker") color = "#2962ff";
+  else if (tipo === "anchored-vwap") color = "#9c27b0";
+  else if (tipo === "fixed-volume-profile") {
+    color = "#2962ff";
+    grosor = 1;
+  }
   return { color, grosor, estilo: "solid", opacidad };
 }
 
@@ -411,6 +425,21 @@ function tocaCuerpo(
   switch (dibujo.tipo) {
     case "horizontal":
       return Math.abs(y - a.y) <= UMBRAL && x >= 0 && x <= ancho;
+    case "anchored-vwap": {
+      if (cerca(x, y, a)) return true;
+      const linea = lineaVwapAnclado(dibujo, datos)
+        .map((punto) => proyectar(punto))
+        .filter((punto): punto is XY => punto !== null);
+      for (let i = 1; i < linea.length; i += 1) {
+        const p = linea[i - 1]!;
+        const q = linea[i]!;
+        if (x < Math.min(p.x, q.x) - UMBRAL || x > Math.max(p.x, q.x) + UMBRAL) continue;
+        if (distancia(x, y, p, q, "segmento") <= UMBRAL) return true;
+      }
+      return false;
+    }
+    case "fixed-volume-profile":
+      return b ? enRecta(x, y, a, b, UMBRAL) : cerca(x, y, a);
     case "vertical":
       return Math.abs(x - a.x) <= UMBRAL && y >= 0 && y <= alto;
     case "ray":
@@ -768,4 +797,197 @@ export function extremoRayo(a: XY, b: XY, ancho: number, alto: number): XY {
   else if (dy < 0) t = Math.min(t, (0 - a.y) / dy);
   if (!Number.isFinite(t) || t < 1) t = 1;
   return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+/** Paso habitual entre velas al principio y al final (el menor de los últimos, para saltar fines de semana). */
+/**
+ * Cómo avanza el tiempo fuera de los datos.
+ * - Hacia el pasado: un paso fijo (el habitual al principio).
+ * - Hacia el futuro: se repite el calendario de la última semana (diario e
+ *   intradía: así se saltan fines de semana y noches), semanas de 7 días o
+ *   meses de calendario. Un punto dibujado en una fecha futura se queda en esa
+ *   fecha aunque lleguen velas nuevas o pase un fin de semana.
+ */
+export interface Pasos {
+  inicio: number;
+  fin: number;
+  /** Duración de un ciclo (s) y momentos de cada vela dentro del ciclo, contados desde la última vela. */
+  ciclo: number;
+  plantilla: number[];
+  mensual: boolean;
+}
+
+const SEMANA = 7 * 86400;
+
+export function pasosExtremos(tiempos: readonly number[]): Pasos {
+  // Paso habitual = mediana de las separaciones (no el mínimo): una vela
+  // irregular (la última, aún abierta) no debe cambiar la escala del futuro.
+  const habitual = (desde: number, hasta: number) => {
+    const deltas: number[] = [];
+    for (let i = Math.max(1, desde); i < Math.min(tiempos.length, hasta); i += 1) {
+      const delta = (tiempos[i] ?? 0) - (tiempos[i - 1] ?? 0);
+      if (delta > 0) deltas.push(delta);
+    }
+    if (deltas.length === 0) return 86400;
+    deltas.sort((a, b) => a - b);
+    return deltas[Math.floor(deltas.length / 2)]!;
+  };
+  const inicio = habitual(1, 22);
+  // El final ignora la separación de la última vela, que puede estar en curso.
+  const fin = habitual(tiempos.length - 22, tiempos.length - 1);
+  const ultimo = tiempos[tiempos.length - 1];
+  const primero = tiempos[0];
+  const base = { inicio, fin, ciclo: fin, plantilla: [fin], mensual: fin >= 27 * 86400 };
+  if (ultimo === undefined || primero === undefined || fin >= 2 * 86400 || ultimo - primero < SEMANA) return base;
+  const plantilla: number[] = [];
+  for (const tiempo of tiempos) {
+    if (tiempo > ultimo - SEMANA) plantilla.push(tiempo - (ultimo - SEMANA));
+  }
+  if (plantilla.length === 0) return base;
+  return { inicio, fin, ciclo: SEMANA, plantilla, mensual: false };
+}
+
+function sumarMeses(tiempo: number, meses: number): number {
+  const fecha = new Date(tiempo * 1000);
+  fecha.setUTCMonth(fecha.getUTCMonth() + meses);
+  return fecha.getTime() / 1000;
+}
+
+/**
+ * Posición lógica (índice de vela, con decimales) de un tiempo. Fuera de los
+ * datos se extrapola (ver `Pasos`), así se puede dibujar en la zona vacía de
+ * la derecha (el futuro), como en TradingView.
+ */
+export function logicoDeTiempo(tiempos: readonly number[], pasos: Pasos, tiempo: number): number | null {
+  const n = tiempos.length;
+  const primero = tiempos[0];
+  const ultimo = tiempos[n - 1];
+  if (primero === undefined || ultimo === undefined) return null;
+  if (tiempo <= primero) return (tiempo - primero) / pasos.inicio;
+  if (tiempo >= ultimo) return n - 1 + futuroLogico(pasos, ultimo, tiempo);
+  let bajo = 0;
+  let alto = n - 1;
+  while (alto - bajo > 1) {
+    const medio = (bajo + alto) >> 1;
+    if ((tiempos[medio] ?? 0) <= tiempo) bajo = medio;
+    else alto = medio;
+  }
+  const t0 = tiempos[bajo] ?? tiempo;
+  const t1 = tiempos[alto] ?? tiempo;
+  return bajo + (t1 === t0 ? 0 : (tiempo - t0) / (t1 - t0));
+}
+
+/** Inverso de `logicoDeTiempo`. */
+export function tiempoDeLogico(tiempos: readonly number[], pasos: Pasos, logico: number): number | null {
+  const n = tiempos.length;
+  const primero = tiempos[0];
+  const ultimo = tiempos[n - 1];
+  if (primero === undefined || ultimo === undefined) return null;
+  if (logico <= 0) return primero + logico * pasos.inicio;
+  if (logico >= n - 1) return futuroTiempo(pasos, ultimo, logico - (n - 1));
+  const bajo = Math.floor(logico);
+  const t0 = tiempos[bajo] ?? primero;
+  const t1 = tiempos[bajo + 1] ?? t0;
+  return t0 + (t1 - t0) * (logico - bajo);
+}
+
+function futuroLogico(pasos: Pasos, ultimo: number, tiempo: number): number {
+  if (pasos.mensual) {
+    const a = new Date(ultimo * 1000);
+    const b = new Date(tiempo * 1000);
+    let meses = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
+    if (sumarMeses(ultimo, meses) > tiempo) meses -= 1;
+    const desde = sumarMeses(ultimo, meses);
+    const hasta = sumarMeses(ultimo, meses + 1);
+    return meses + (tiempo - desde) / (hasta - desde);
+  }
+  const { ciclo, plantilla } = pasos;
+  const d = tiempo - ultimo;
+  const vueltas = Math.floor(d / ciclo);
+  const resto = d - vueltas * ciclo;
+  let j = plantilla.findIndex((o) => o >= resto);
+  if (j < 0) j = plantilla.length - 1;
+  const previo = j > 0 ? plantilla[j - 1]! : 0;
+  const actual = plantilla[j]!;
+  const fraccion = actual > previo ? Math.min(1, Math.max(0, (resto - previo) / (actual - previo))) : 0;
+  return vueltas * plantilla.length + j + fraccion;
+}
+
+function futuroTiempo(pasos: Pasos, ultimo: number, k: number): number {
+  if (pasos.mensual) {
+    const meses = Math.floor(k);
+    const desde = sumarMeses(ultimo, meses);
+    return desde + (sumarMeses(ultimo, meses + 1) - desde) * (k - meses);
+  }
+  const { ciclo, plantilla } = pasos;
+  const largo = plantilla.length;
+  const vueltas = Math.floor(k / largo);
+  const resto = k - vueltas * largo;
+  const j = Math.min(largo - 1, Math.floor(resto));
+  const previo = j > 0 ? plantilla[j - 1]! : 0;
+  return ultimo + vueltas * ciclo + previo + (plantilla[j]! - previo) * (resto - j);
+}
+
+// ── Herramientas de volumen (VWAP anclado y perfil de rango fijo) ─────────
+
+/** Primera vela cuyo tiempo es igual o posterior a `tiempo` (la última si no hay ninguna). */
+export function indiceVela(tiempos: readonly number[], tiempo: number): number {
+  let bajo = 0;
+  let alto = tiempos.length - 1;
+  if (alto < 0) return -1;
+  if (tiempo > (tiempos[alto] ?? 0)) return alto;
+  while (bajo < alto) {
+    const medio = (bajo + alto) >> 1;
+    if ((tiempos[medio] ?? 0) < tiempo) bajo = medio + 1;
+    else alto = medio;
+  }
+  return bajo;
+}
+
+/** Puntos (tiempo, precio) de la línea del VWAP anclado, desde la vela del ancla hasta la última. */
+export function lineaVwapAnclado(dibujo: Pick<Dibujo, "puntos">, datos: DatosSerie): PuntoDibujo[] {
+  const ancla = dibujo.puntos[0];
+  const velas = datos.velas;
+  if (!ancla || !velas || velas.length === 0) return [];
+  const desde = indiceVela(datos.tiempos, ancla.time);
+  const valores = vwapAnclado(velas, desde);
+  const puntos: PuntoDibujo[] = [];
+  for (let i = desde; i < velas.length; i += 1) {
+    const valor = valores[i];
+    if (valor != null) puntos.push({ time: Number(velas[i]!.time), price: valor });
+  }
+  return puntos;
+}
+
+/** Perfil de volumen de las velas entre los dos puntos de la herramienta. */
+export function perfilRangoFijo(dibujo: Pick<Dibujo, "puntos">, datos: DatosSerie, filas = 24): Perfil | null {
+  const [a, b] = dibujo.puntos;
+  const velas = datos.velas;
+  if (!a || !b || !velas || velas.length === 0) return null;
+  const i0 = indiceVela(datos.tiempos, Math.min(a.time, b.time));
+  const i1 = indiceVela(datos.tiempos, Math.max(a.time, b.time));
+  // Si el segundo punto cae después de la última vela, se incluye hasta ella.
+  const hasta = (datos.tiempos[i1] ?? 0) > Math.max(a.time, b.time) ? i1 - 1 : i1;
+  return hasta >= i0 ? calcularPerfil(velas, i0, hasta, filas) : null;
+}
+
+/**
+ * Posición «real» de las asas de las herramientas de volumen: el ancla del
+ * VWAP va sobre la propia línea y el perfil fijo ocupa del máximo al mínimo
+ * de su tramo. Así las asas coinciden con lo que se ve, esté donde esté el clic.
+ */
+export function ajustarAVelas(dibujo: Dibujo, datos: DatosSerie): Dibujo {
+  if (!datos.velas || datos.velas.length === 0) return dibujo;
+  if (dibujo.tipo === "anchored-vwap") {
+    const primero = lineaVwapAnclado(dibujo, datos)[0];
+    return primero ? { ...dibujo, puntos: [primero] } : dibujo;
+  }
+  if (dibujo.tipo === "fixed-volume-profile" && dibujo.puntos.length >= 2) {
+    const perfil = perfilRangoFijo(dibujo, datos);
+    if (!perfil) return dibujo;
+    const [a, b] = dibujo.puntos as [PuntoDibujo, PuntoDibujo];
+    const techo = perfil.minimo + perfil.alto * perfil.filas;
+    return { ...dibujo, puntos: [{ time: a.time, price: techo }, { time: b.time, price: perfil.minimo }] };
+  }
+  return dibujo;
 }

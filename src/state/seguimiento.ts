@@ -22,12 +22,12 @@ function leer(): string[] {
 
 let lista: string[] = leer();
 /** Panel abierto en la columna derecha: lista de seguimiento, alertas o ninguno. */
-export type PanelDerecho = "seguimiento" | "alertas" | null;
+export type PanelDerecho = "seguimiento" | "alertas" | "escaner" | "estrategia" | null;
 const CLAVE_PANEL_DERECHO = "vistalocal.panel.derecho";
 
 function leerPanel(): PanelDerecho {
   const guardado = almacen.getItem(CLAVE_PANEL_DERECHO);
-  if (guardado === "seguimiento" || guardado === "alertas") return guardado;
+  if (guardado === "seguimiento" || guardado === "alertas" || guardado === "escaner" || guardado === "estrategia") return guardado;
   if (guardado === "ninguno") return null;
   // Versión anterior: solo se guardaba si la lista estaba abierta.
   return almacen.getItem(CLAVE_PANEL) === "0" ? null : "seguimiento";
@@ -55,6 +55,11 @@ function fijarLista(siguiente: string[]) {
 
 export function useSeguimiento(): string[] {
   return useSyncExternalStore(suscribir, () => lista, () => lista);
+}
+
+/** La lista actual, fuera de React (escáner). */
+export function leerSeguimiento(): string[] {
+  return lista;
 }
 
 export function usePanelSeguimiento(): boolean {

@@ -18,9 +18,11 @@ import {
   useSeguimiento,
 } from "@/state/seguimiento";
 
+import { tr } from "@/i18n";
+
 const REFRESCO = 60_000;
 
-/** Columna derecha de iconos (como la de TradingView): lista de seguimiento y alertas. */
+/** Columna derecha de iconos (como la de TradingView): lista de seguimiento, alertas y escáner. */
 export function BarraDerecha() {
   const panel = usePanelDerecho();
   const alertasActivas = useAlertas().filter((alerta) => alerta.activa).length;
@@ -32,8 +34,8 @@ export function BarraDerecha() {
     <aside className="flex w-[46px] shrink-0 flex-col items-center gap-1 border-l border-tv-border bg-tv-bg py-1">
       <button
         type="button"
-        title={panel === "seguimiento" ? "Ocultar lista de seguimiento" : "Lista de seguimiento"}
-        aria-label="Lista de seguimiento"
+        title={panel === "seguimiento" ? tr("Ocultar lista de seguimiento") : tr("Lista de seguimiento")}
+        aria-label={tr("Lista de seguimiento")}
         aria-pressed={panel === "seguimiento"}
         onClick={() => alternarPanel("seguimiento")}
         className={boton(panel === "seguimiento")}
@@ -42,8 +44,8 @@ export function BarraDerecha() {
       </button>
       <button
         type="button"
-        title={panel === "alertas" ? "Ocultar alertas" : "Alertas de precio"}
-        aria-label="Alertas"
+        title={panel === "alertas" ? tr("Ocultar alertas") : tr("Alertas de precio")}
+        aria-label={tr("Alertas")}
         aria-pressed={panel === "alertas"}
         onClick={() => alternarPanel("alertas")}
         className={boton(panel === "alertas")}
@@ -57,6 +59,31 @@ export function BarraDerecha() {
             {alertasActivas}
           </span>
         ) : null}
+      </button>
+      <button
+        type="button"
+        title={panel === "escaner" ? tr("Ocultar escáner") : tr("Escáner: busca acciones que cumplan condiciones")}
+        aria-label={tr("Escáner")}
+        aria-pressed={panel === "escaner"}
+        onClick={() => alternarPanel("escaner")}
+        className={boton(panel === "escaner")}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 5h16l-6 7.5V18l-4 2v-7.5Z" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        title={panel === "estrategia" ? tr("Ocultar estrategia") : tr("Probar una estrategia (backtesting)")}
+        aria-label={tr("Probar estrategia")}
+        aria-pressed={panel === "estrategia"}
+        onClick={() => alternarPanel("estrategia")}
+        className={boton(panel === "estrategia")}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" />
+          <path d="M7.5 15h9" />
+        </svg>
       </button>
     </aside>
   );
@@ -114,11 +141,11 @@ export function ListaSeguimiento() {
   return (
     <section className="flex w-[300px] shrink-0 flex-col border-l border-tv-border bg-tv-bg">
       <header className="flex h-10 shrink-0 items-center gap-1 border-b border-tv-border pr-1 pl-3">
-        <h2 className="flex-1 text-[14px] font-semibold">Lista de seguimiento</h2>
+        <h2 className="flex-1 text-[14px] font-semibold">{tr("Lista de seguimiento")}</h2>
         <button
           type="button"
-          title="Añadir símbolo"
-          aria-label="Añadir símbolo"
+          title={tr("Añadir símbolo")}
+          aria-label={tr("Añadir símbolo")}
           onClick={() => setAnadiendo((actual) => !actual)}
           className={`flex h-7 w-7 items-center justify-center rounded ${
             anadiendo ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover hover:text-tv-text"
@@ -128,8 +155,8 @@ export function ListaSeguimiento() {
         </button>
         <button
           type="button"
-          title="Cerrar"
-          aria-label="Cerrar lista de seguimiento"
+          title={tr("Cerrar")}
+          aria-label={tr("Cerrar lista de seguimiento")}
           onClick={alternarPanelSeguimiento}
           className="flex h-7 w-7 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text"
         >
@@ -153,21 +180,21 @@ export function ListaSeguimiento() {
           onClick={() => anadirASeguimiento(estado.ticker)}
           className="mx-2 mt-2 flex items-center justify-center gap-1.5 rounded border border-dashed border-tv-border py-1.5 text-[12px] text-tv-muted hover:border-tv-accent hover:text-tv-text"
         >
-          <IconoMas size={14} /> Añadir {estado.ticker}
+          <IconoMas size={14} /> {" "}{tr("Añadir")}{" "} {estado.ticker}
         </button>
       ) : null}
 
       <div className="mt-1 grid grid-cols-[1fr_72px_58px_62px] px-3 py-1 text-[11px] text-tv-muted">
-        <span>Símbolo</span>
-        <span className="text-right">Último</span>
-        <span className="text-right">Var.</span>
-        <span className="text-right">Var. %</span>
+        <span>{tr("Símbolo")}</span>
+        <span className="text-right">{tr("Último")}</span>
+        <span className="text-right">{tr("Var.")}</span>
+        <span className="text-right">{tr("Var. %")}</span>
       </div>
 
       <ul className="min-h-0 flex-1 overflow-y-auto pb-2">
         {lista.length === 0 ? (
           <li className="px-3 py-6 text-center text-[12px] text-tv-muted">
-            Aún no sigues ninguna acción. Pulsa <b>+</b> para añadir.
+            {tr("Aún no sigues ninguna acción. Pulsa")}{" "} <b>+</b> {" "}{tr("para añadir.")}
           </li>
         ) : null}
         {lista.map((ticker) => {
@@ -204,8 +231,8 @@ export function ListaSeguimiento() {
               <span className={`text-right ${color}`}>{datos ? `${formatoCambio.format(datos.cambioPct)}%` : ""}</span>
               <button
                 type="button"
-                aria-label={`Quitar ${ticker} de la lista`}
-                title="Quitar de la lista"
+                aria-label={tr("Quitar {0} de la lista", ticker)}
+                title={tr("Quitar de la lista")}
                 onClick={(evento) => {
                   evento.stopPropagation();
                   quitarDeSeguimiento(ticker);
@@ -253,7 +280,7 @@ function Buscador({
             }
           }
         }}
-        placeholder="Buscar símbolo para añadir"
+        placeholder={tr("Buscar símbolo para añadir")}
         spellCheck={false}
         className="h-8 w-full rounded bg-tv-panel px-2 text-[13px] outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
       />
@@ -276,7 +303,7 @@ function Buscador({
                   <LogoSimbolo ticker={item.ticker} tam={16} />
                   <span className="font-medium">{item.ticker}</span>
                   <span className="truncate text-tv-muted">{item.nombre}</span>
-                  {yaEsta ? <span className="ml-auto text-[11px] text-tv-muted">En la lista</span> : null}
+                  {yaEsta ? <span className="ml-auto text-[11px] text-tv-muted">{tr("En la lista")}</span> : null}
                 </button>
               </li>
             );

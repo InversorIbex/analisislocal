@@ -1,17 +1,19 @@
 import { esIntradia } from "@/lib/chart/sampleData";
 import type { TemporalidadId } from "@/types/chart";
 
-export const formatoPrecio = new Intl.NumberFormat("es-ES", {
+import { LOCALE } from "@/i18n";
+
+export const formatoPrecio = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
-export const formatoVolumen = new Intl.NumberFormat("es-ES", {
+export const formatoVolumen = new Intl.NumberFormat(LOCALE, {
   notation: "compact",
   maximumFractionDigits: 2,
 });
 
-export const formatoCambio = new Intl.NumberFormat("es-ES", {
+export const formatoCambio = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
   signDisplay: "exceptZero",
@@ -19,7 +21,7 @@ export const formatoCambio = new Intl.NumberFormat("es-ES", {
 
 export function formatoFecha(time: number, temporalidad: TemporalidadId): string {
   const fecha = new Date(time * 1000);
-  const dia = new Intl.DateTimeFormat("es-ES", {
+  const dia = new Intl.DateTimeFormat(LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -28,7 +30,7 @@ export function formatoFecha(time: number, temporalidad: TemporalidadId): string
     .format(fecha)
     .replace(/\./g, "");
   if (!esIntradia(temporalidad)) return dia;
-  const hora = new Intl.DateTimeFormat("es-ES", {
+  const hora = new Intl.DateTimeFormat(LOCALE, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",

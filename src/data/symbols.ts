@@ -1,4 +1,5 @@
 import { almacen } from "@/lib/almacen";
+import { NOMBRES_LISTAS } from "@/data/listas";
 export type Pais =
   | "Estados Unidos"
   | "Canadá"
@@ -59,6 +60,8 @@ export interface Simbolo {
   pais?: Pais;
   /** Si falta, es una acción (así eran los símbolos guardados antes). */
   tipo?: TipoSimbolo;
+  /** Otros nombres por los que se busca (antiguos o populares: «Red Eléctrica» → Redeia). */
+  alias?: string[];
 }
 
 export function tipoDe(simbolo: Simbolo): TipoSimbolo {
@@ -215,7 +218,7 @@ const OTROS: Simbolo[] = [
   { ticker: "NQ=F", nombre: "E-mini Nasdaq 100 (futuro)", mercado: "CME", tipo: "futuro" },
 ];
 
-export const SIMBOLOS: Simbolo[] = [
+const BASE: Simbolo[] = [
   { ticker: "AAPL", nombre: "Apple", mercado: "NASDAQ", pais: "Estados Unidos" },
   { ticker: "MSFT", nombre: "Microsoft", mercado: "NASDAQ", pais: "Estados Unidos" },
   { ticker: "NVDA", nombre: "NVIDIA", mercado: "NASDAQ", pais: "Estados Unidos" },
@@ -298,6 +301,64 @@ export const SIMBOLOS: Simbolo[] = [
 
 const PALETA = ["#5b3cc4", "#089981", "#f23645", "#ff9800", "#2962ff", "#e040fb", "#00897b", "#8d6e63"];
 
+/** Nombres antiguos o populares, para encontrar empresas que han cambiado de nombre. */
+const ALIAS: Record<string, string[]> = {
+  "RED.MC": ["Red Eléctrica", "Red Electrica de España", "REE"],
+  "NTGY.MC": ["Gas Natural", "Gas Natural Fenosa"],
+  "ELE.MC": ["Endesa"],
+  "IAG.MC": ["Iberia", "British Airways", "Vueling"],
+  "ANE.MC": ["Acciona Energía"],
+  "MRL.MC": ["Merlin Properties"],
+  "COL.MC": ["Inmobiliaria Colonial"],
+  "SAB.MC": ["Banco Sabadell"],
+  "BKT.MC": ["Bankinter"],
+  "MTS.MC": ["ArcelorMittal", "Arcelor"],
+  "ITX.MC": ["Zara"],
+  "CABK.MC": ["La Caixa", "Bankia"],
+  "FER.MC": ["Ferrovial"],
+  "AENA.MC": ["Aeropuertos"],
+  "META": ["Facebook", "Instagram", "WhatsApp"],
+  "GOOGL": ["Google", "YouTube"],
+  "GOOG": ["Google"],
+  "BRK-B": ["Berkshire Hathaway", "Warren Buffett"],
+  "MBG.DE": ["Daimler", "Mercedes-Benz", "Mercedes"],
+  "DHL.DE": ["Deutsche Post"],
+  "STLAM.MI": ["Fiat", "Peugeot", "Stellantis"],
+  "RACE.MI": ["Ferrari"],
+  "ROG.SW": ["Roche"],
+  "CFR.SW": ["Cartier"],
+  "MC.PA": ["Louis Vuitton", "LVMH"],
+  "OR.PA": ["L'Oréal", "Loreal"],
+  "TTE.PA": ["Total"],
+};
+
+/** Mercado y país según el sufijo del ticker de Yahoo. */
+const SUFIJOS: [string, string, Pais][] = [
+  [".MC", "BME", "España"],
+  [".DE", "XETRA", "Alemania"],
+  [".PA", "Euronext París", "Francia"],
+  [".MI", "Borsa Italiana", "Italia"],
+  [".SW", "SIX", "Suiza"],
+  [".AS", "Euronext Ámsterdam", "Países Bajos"],
+  [".LS", "Euronext Lisboa", "Portugal"],
+  [".L", "LSE", "Reino Unido"],
+  [".BR", "Euronext Bruselas", "Bélgica"],
+  [".HE", "Nasdaq Helsinki", "Finlandia"],
+];
+
+/** Catálogo local: los símbolos destacados más todas las empresas de las listas del escáner (≈ 800). */
+export const SIMBOLOS: Simbolo[] = (() => {
+  const lista = [...BASE];
+  const conocidos = new Set(lista.map((simbolo) => simbolo.ticker));
+  for (const [ticker, nombre] of Object.entries(NOMBRES_LISTAS)) {
+    if (conocidos.has(ticker) || ticker.endsWith("-USD")) continue;
+    const sufijo = SUFIJOS.find(([fin]) => ticker.endsWith(fin));
+    lista.push({ ticker, nombre, mercado: sufijo?.[1] ?? "EE. UU.", pais: sufijo?.[2] ?? "Estados Unidos" });
+    conocidos.add(ticker);
+  }
+  return lista.map((simbolo) => (ALIAS[simbolo.ticker] ? { ...simbolo, alias: ALIAS[simbolo.ticker] } : simbolo));
+})();
+
 export function colorDeTicker(ticker: string): string {
   let indice = 0;
   for (const caracter of ticker) indice = (indice + caracter.charCodeAt(0)) % PALETA.length;
@@ -350,7 +411,7 @@ export function filtrarSimbolos(consulta: string, pais?: Pais, tipo?: TipoSimbol
     if (pais && simbolo.pais !== pais) return false;
     if (tipo && tipoDe(simbolo) !== tipo) return false;
     if (!texto) return true;
-    return [simbolo.ticker, simbolo.nombre, simbolo.mercado, simbolo.pais ?? ""].some((campo) =>
+    return [simbolo.ticker, simbolo.nombre, simbolo.mercado, simbolo.pais ?? "", ...(simbolo.alias ?? [])].some((campo) =>
       normalizar(campo).includes(texto),
     );
   });

@@ -1,6 +1,6 @@
 import { almacen } from "@/lib/almacen";
 import type { Dibujo } from "@/types/drawing";
-import { crearIndicador, FUENTES, INDICADORES, LINEAS } from "@/data/indicators";
+import { ADMITE_TEMPORALIDAD, crearIndicador, FUENTES, INDICADORES, LINEAS, USA_SIMBOLO } from "@/data/indicators";
 import {
   ESCALAS,
   TEMPORALIDADES,
@@ -118,6 +118,12 @@ function normalizarIndicador(valor: unknown): IndicadorActivo | null {
       ? { eje: { min: crudo.eje.min, max: crudo.eje.max } }
       : {}),
     oculto: crudo.oculto === true,
+    ...(ADMITE_TEMPORALIDAD.has(base.tipo) && TEMPORALIDADES.some((item) => item.id === crudo.temporalidad)
+      ? { temporalidad: crudo.temporalidad }
+      : {}),
+    ...(USA_SIMBOLO.has(base.tipo) && typeof crudo.simbolo === "string" && crudo.simbolo.trim()
+      ? { simbolo: crudo.simbolo.trim().toUpperCase() }
+      : {}),
   };
 }
 
@@ -267,7 +273,7 @@ const CLAVE_SESION = "vistalocal.sesion.v1";
 
 export type SesionGuardada = Pick<
   EstadoGrafico,
-  "ticker" | "temporalidad" | "tipo" | "escala" | "cuadricula" | "comparaciones"
+  "ticker" | "temporalidad" | "tipo" | "escala" | "cuadricula" | "comparaciones" | "opcionesComparacion"
 >;
 
 export function cargarSesion(panel = 0): Partial<SesionGuardada> {
@@ -284,6 +290,9 @@ export function cargarSesion(panel = 0): Partial<SesionGuardada> {
     if (Array.isArray(crudo.comparaciones)) {
       sesion.comparaciones = crudo.comparaciones.filter((item): item is string => typeof item === "string").slice(0, 3);
     }
+    if (crudo.opcionesComparacion && typeof crudo.opcionesComparacion === "object") {
+      sesion.opcionesComparacion = crudo.opcionesComparacion as SesionGuardada["opcionesComparacion"];
+    }
     return sesion;
   } catch {
     return {};
@@ -298,6 +307,7 @@ export function guardarSesion(estado: EstadoGrafico, panel = 0): void {
     escala: estado.escala,
     cuadricula: estado.cuadricula,
     comparaciones: estado.comparaciones,
+    opcionesComparacion: estado.opcionesComparacion,
   };
   almacen.setItem(panel > 0 ? `${CLAVE_SESION}.p${panel}` : CLAVE_SESION, JSON.stringify(sesion));
 }

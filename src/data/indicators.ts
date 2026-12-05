@@ -1,7 +1,9 @@
 import { almacen } from "@/lib/almacen";
 import type { EstiloLineaIndicador, FuentePrecio, IndicadorActivo, TrazoLinea } from "@/types/chart";
 
-export type CategoriaIndicador = "tendencia" | "osciladores" | "volumen" | "volatilidad";
+import { LOCALE, tr } from "@/i18n";
+
+export type CategoriaIndicador = "tendencia" | "osciladores" | "volumen" | "volatilidad" | "senales" | "fuerza";
 
 export interface IndicadorInfo {
   id: string;
@@ -10,39 +12,59 @@ export interface IndicadorInfo {
   descripcion: string;
 }
 
-export const CATEGORIAS: { id: CategoriaIndicador | "favoritos"; etiqueta: string }[] = [
-  { id: "favoritos", etiqueta: "Favoritos" },
-  { id: "tendencia", etiqueta: "Tendencia" },
-  { id: "osciladores", etiqueta: "Osciladores" },
-  { id: "volumen", etiqueta: "Volumen" },
-  { id: "volatilidad", etiqueta: "Volatilidad" },
+export const CATEGORIAS: { id: CategoriaIndicador | "favoritos" | "todos"; etiqueta: string }[] = [
+  { id: "favoritos", etiqueta: tr("Favoritos") },
+  { id: "todos", etiqueta: tr("Todos (A–Z)") },
+  { id: "tendencia", etiqueta: tr("Tendencia y medias") },
+  { id: "osciladores", etiqueta: tr("Osciladores") },
+  { id: "volumen", etiqueta: tr("Volumen") },
+  { id: "volatilidad", etiqueta: tr("Volatilidad") },
+  { id: "senales", etiqueta: tr("Señales y patrones") },
+  { id: "fuerza", etiqueta: tr("Fuerza relativa") },
 ];
 
+/** Indicadores añadidos en la última versión: llevan la etiqueta «Nuevo» en el buscador. */
+export const NUEVOS = new Set([
+  "hma", "dema", "tema", "stochrsi", "aroon", "cmf", "squeeze", "rs", "mansfield", "patrones", "divergencias", "cruces",
+]);
+
 export const INDICADORES: IndicadorInfo[] = [
-  { id: "sma", nombre: "Media móvil simple", categoria: "tendencia", descripcion: "Promedio del precio de los últimos N periodos." },
-  { id: "ema", nombre: "Media móvil exponencial", categoria: "tendencia", descripcion: "Media que da más peso a los precios recientes." },
-  { id: "vwap", nombre: "VWAP", categoria: "tendencia", descripcion: "Precio medio ponderado por volumen de la sesión." },
-  { id: "ichimoku", nombre: "Ichimoku", categoria: "tendencia", descripcion: "Nube de equilibrio para tendencia y soportes." },
-  { id: "supertrend", nombre: "Supertrend", categoria: "tendencia", descripcion: "Seguimiento de tendencia a partir del ATR." },
-  { id: "rsi", nombre: "RSI", categoria: "osciladores", descripcion: "Índice de fuerza relativa, entre 0 y 100." },
-  { id: "macd", nombre: "MACD", categoria: "osciladores", descripcion: "Convergencia y divergencia de medias móviles." },
-  { id: "stoch", nombre: "Estocástico", categoria: "osciladores", descripcion: "Posición del cierre dentro del rango reciente." },
-  { id: "cci", nombre: "CCI", categoria: "osciladores", descripcion: "Índice de canal de materias primas." },
-  { id: "volume", nombre: "Volumen", categoria: "volumen", descripcion: "Contratos o acciones negociados en cada vela." },
-  { id: "obv", nombre: "OBV", categoria: "volumen", descripcion: "Volumen en balance, suma o resta según el cierre." },
-  { id: "vwma", nombre: "VWMA", categoria: "volumen", descripcion: "Media móvil ponderada por volumen." },
-  { id: "bb", nombre: "Bandas de Bollinger", categoria: "volatilidad", descripcion: "Bandas de desviación típica alrededor de una media." },
-  { id: "atr", nombre: "ATR", categoria: "volatilidad", descripcion: "Rango verdadero medio de las últimas velas." },
-  { id: "adx", nombre: "ADX / DMI", categoria: "tendencia", descripcion: "Fuerza de la tendencia (ADX) y su dirección (+DI / −DI)." },
-  { id: "psar", nombre: "Parabolic SAR", categoria: "tendencia", descripcion: "Puntos de parada y giro que siguen a la tendencia." },
-  { id: "pivotes", nombre: "Puntos pivote", categoria: "tendencia", descripcion: "Pivote, soportes y resistencias del periodo anterior (día, semana o mes)." },
-  { id: "williams", nombre: "Williams %R", categoria: "osciladores", descripcion: "Posición del cierre en el rango reciente, de 0 a −100." },
-  { id: "mfi", nombre: "Money Flow Index", categoria: "volumen", descripcion: "RSI ponderado por volumen, de 0 a 100." },
-  { id: "momentum", nombre: "Momentum", categoria: "osciladores", descripcion: "Diferencia entre el precio actual y el de hace N velas." },
-  { id: "roc", nombre: "Tasa de cambio (ROC)", categoria: "osciladores", descripcion: "Variación porcentual respecto a hace N velas." },
-  { id: "keltner", nombre: "Canales de Keltner", categoria: "volatilidad", descripcion: "Media exponencial con bandas a varios ATR." },
-  { id: "donchian", nombre: "Canales de Donchian", categoria: "volatilidad", descripcion: "Máximo y mínimo de las últimas N velas." },
-  { id: "vprofile", nombre: "Perfil de volumen visible", categoria: "volumen", descripcion: "Volumen negociado en cada nivel de precio de la zona visible, con el POC." },
+  { id: "sma", nombre: tr("Media móvil simple"), categoria: "tendencia", descripcion: tr("Promedio del precio de los últimos N periodos.") },
+  { id: "ema", nombre: tr("Media móvil exponencial"), categoria: "tendencia", descripcion: tr("Media que da más peso a los precios recientes.") },
+  { id: "vwap", nombre: "VWAP", categoria: "tendencia", descripcion: tr("Precio medio ponderado por volumen de la sesión.") },
+  { id: "ichimoku", nombre: tr("Ichimoku"), categoria: "tendencia", descripcion: tr("Nube de equilibrio para tendencia y soportes.") },
+  { id: "supertrend", nombre: tr("Supertrend"), categoria: "tendencia", descripcion: tr("Seguimiento de tendencia a partir del ATR.") },
+  { id: "rsi", nombre: "RSI", categoria: "osciladores", descripcion: tr("Índice de fuerza relativa, entre 0 y 100.") },
+  { id: "macd", nombre: "MACD", categoria: "osciladores", descripcion: tr("Convergencia y divergencia de medias móviles.") },
+  { id: "stoch", nombre: tr("Estocástico"), categoria: "osciladores", descripcion: tr("Posición del cierre dentro del rango reciente.") },
+  { id: "cci", nombre: "CCI", categoria: "osciladores", descripcion: tr("Índice de canal de materias primas.") },
+  { id: "volume", nombre: tr("Volumen"), categoria: "volumen", descripcion: tr("Contratos o acciones negociados en cada vela.") },
+  { id: "obv", nombre: "OBV", categoria: "volumen", descripcion: tr("Volumen en balance, suma o resta según el cierre.") },
+  { id: "vwma", nombre: "VWMA", categoria: "volumen", descripcion: tr("Media móvil ponderada por volumen.") },
+  { id: "bb", nombre: tr("Bandas de Bollinger"), categoria: "volatilidad", descripcion: tr("Bandas de desviación típica alrededor de una media.") },
+  { id: "atr", nombre: "ATR", categoria: "volatilidad", descripcion: tr("Rango verdadero medio de las últimas velas.") },
+  { id: "adx", nombre: tr("ADX / DMI"), categoria: "tendencia", descripcion: tr("Fuerza de la tendencia (ADX) y su dirección (+DI / −DI).") },
+  { id: "psar", nombre: tr("Parabolic SAR"), categoria: "tendencia", descripcion: tr("Puntos de parada y giro que siguen a la tendencia.") },
+  { id: "pivotes", nombre: tr("Puntos pivote"), categoria: "tendencia", descripcion: tr("Pivote, soportes y resistencias del periodo anterior (día, semana o mes).") },
+  { id: "williams", nombre: tr("Williams %R"), categoria: "osciladores", descripcion: tr("Posición del cierre en el rango reciente, de 0 a −100.") },
+  { id: "mfi", nombre: tr("Money Flow Index"), categoria: "volumen", descripcion: tr("RSI ponderado por volumen, de 0 a 100.") },
+  { id: "momentum", nombre: tr("Momentum"), categoria: "osciladores", descripcion: tr("Diferencia entre el precio actual y el de hace N velas.") },
+  { id: "roc", nombre: tr("Tasa de cambio (ROC)"), categoria: "osciladores", descripcion: tr("Variación porcentual respecto a hace N velas.") },
+  { id: "keltner", nombre: tr("Canales de Keltner"), categoria: "volatilidad", descripcion: tr("Media exponencial con bandas a varios ATR.") },
+  { id: "donchian", nombre: tr("Canales de Donchian"), categoria: "volatilidad", descripcion: tr("Máximo y mínimo de las últimas N velas.") },
+  { id: "vprofile", nombre: tr("Perfil de volumen visible"), categoria: "volumen", descripcion: tr("Volumen negociado en cada nivel de precio de la zona visible, con el POC.") },
+  { id: "hma", nombre: tr("Media de Hull"), categoria: "tendencia", descripcion: tr("Media muy rápida y suave, con poco retraso.") },
+  { id: "dema", nombre: tr("Media exponencial doble (DEMA)"), categoria: "tendencia", descripcion: tr("EMA con menos retraso: 2 × EMA − EMA de la EMA.") },
+  { id: "tema", nombre: tr("Media exponencial triple (TEMA)"), categoria: "tendencia", descripcion: tr("EMA con aún menos retraso que la DEMA.") },
+  { id: "stochrsi", nombre: tr("RSI estocástico"), categoria: "osciladores", descripcion: tr("Estocástico aplicado al RSI: más sensible, de 0 a 100.") },
+  { id: "aroon", nombre: tr("Aroon"), categoria: "tendencia", descripcion: tr("Cuánto hace del último máximo y mínimo: detecta tendencias nuevas.") },
+  { id: "cmf", nombre: tr("Chaikin Money Flow"), categoria: "volumen", descripcion: tr("Presión compradora (+) o vendedora (−) ponderada por volumen.") },
+  { id: "squeeze", nombre: tr("TTM Squeeze"), categoria: "volatilidad", descripcion: tr("Compresión de volatilidad (puntos rojos) y momento de la salida (histograma).") },
+  { id: "rs", nombre: tr("Fuerza relativa"), categoria: "fuerza", descripcion: tr("El valor frente a un índice (p. ej. SAN frente al IBEX): sube si lo hace mejor.") },
+  { id: "mansfield", nombre: tr("Fuerza relativa de Mansfield"), categoria: "fuerza", descripcion: tr("Fuerza relativa frente a su media: por encima de 0 lo hace mejor que el índice.") },
+  { id: "cruces", nombre: tr("Cruce dorado / cruce de la muerte"), categoria: "senales", descripcion: tr("Dos medias (50 y 200 por defecto) con flechas donde se cruzan.") },
+  { id: "patrones", nombre: tr("Patrones de velas"), categoria: "senales", descripcion: tr("Marca envolventes, martillos, estrellas fugaces, estrellas de la mañana/tarde…") },
+  { id: "divergencias", nombre: tr("Divergencias RSI"), categoria: "senales", descripcion: tr("RSI con las divergencias alcistas y bajistas con el precio dibujadas.") },
 ];
 
 export interface ParametroIndicador {
@@ -54,7 +76,7 @@ export interface ParametroIndicador {
   paso?: number;
 }
 
-const periodo = (defecto: number, etiqueta = "Longitud"): ParametroIndicador => ({
+const periodo = (defecto: number, etiqueta = tr("Longitud")): ParametroIndicador => ({
   id: "periodo",
   etiqueta,
   defecto,
@@ -67,76 +89,133 @@ export const PARAMETROS: Record<string, ParametroIndicador[]> = {
   sma: [periodo(20)],
   ema: [periodo(21)],
   vwma: [periodo(20)],
-  bb: [periodo(20), { id: "desviaciones", etiqueta: "Desviación típica", defecto: 2, min: 0.1, max: 10, paso: 0.1 }],
+  bb: [periodo(20), { id: "desviaciones", etiqueta: tr("Desviación típica"), defecto: 2, min: 0.1, max: 10, paso: 0.1 }],
   rsi: [
     periodo(14),
-    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: 70, min: 50, max: 100 },
-    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: 30, min: 0, max: 50 },
+    { id: "sobrecompra", etiqueta: tr("Nivel de sobrecompra"), defecto: 70, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: tr("Nivel de sobreventa"), defecto: 30, min: 0, max: 50 },
   ],
   macd: [
-    { id: "rapida", etiqueta: "Media rápida", defecto: 12, min: 1, max: 200 },
-    { id: "lenta", etiqueta: "Media lenta", defecto: 26, min: 1, max: 400 },
-    { id: "senal", etiqueta: "Línea de señal", defecto: 9, min: 1, max: 100 },
+    { id: "rapida", etiqueta: tr("Media rápida"), defecto: 12, min: 1, max: 200 },
+    { id: "lenta", etiqueta: tr("Media lenta"), defecto: 26, min: 1, max: 400 },
+    { id: "senal", etiqueta: tr("Línea de señal"), defecto: 9, min: 1, max: 100 },
   ],
   stoch: [
-    periodo(14, "%K longitud"),
-    { id: "suavizado", etiqueta: "%D suavizado", defecto: 3, min: 1, max: 50 },
-    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: 80, min: 50, max: 100 },
-    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: 20, min: 0, max: 50 },
+    periodo(14, tr("%K longitud")),
+    { id: "suavizado", etiqueta: tr("%D suavizado"), defecto: 3, min: 1, max: 50 },
+    { id: "sobrecompra", etiqueta: tr("Nivel de sobrecompra"), defecto: 80, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: tr("Nivel de sobreventa"), defecto: 20, min: 0, max: 50 },
   ],
   cci: [periodo(20)],
   atr: [periodo(14)],
   supertrend: [
-    periodo(10, "Periodo ATR"),
-    { id: "multiplicador", etiqueta: "Multiplicador", defecto: 3, min: 0.1, max: 20, paso: 0.1 },
+    periodo(10, tr("Periodo ATR")),
+    { id: "multiplicador", etiqueta: tr("Multiplicador"), defecto: 3, min: 0.1, max: 20, paso: 0.1 },
   ],
   ichimoku: [
-    { id: "tenkan", etiqueta: "Tenkan-sen (conversión)", defecto: 9, min: 1, max: 200 },
-    { id: "kijun", etiqueta: "Kijun-sen (base)", defecto: 26, min: 1, max: 200 },
-    { id: "senkou", etiqueta: "Senkou span B", defecto: 52, min: 1, max: 400 },
-    { id: "desplazamiento", etiqueta: "Desplazamiento", defecto: 26, min: 0, max: 200 },
+    { id: "tenkan", etiqueta: tr("Tenkan-sen (conversión)"), defecto: 9, min: 1, max: 200 },
+    { id: "kijun", etiqueta: tr("Kijun-sen (base)"), defecto: 26, min: 1, max: 200 },
+    { id: "senkou", etiqueta: tr("Senkou span B"), defecto: 52, min: 1, max: 400 },
+    { id: "desplazamiento", etiqueta: tr("Desplazamiento"), defecto: 26, min: 0, max: 200 },
   ],
   vwap: [],
   obv: [],
   adx: [periodo(14)],
   psar: [
-    { id: "inicio", etiqueta: "Inicio", defecto: 0.02, min: 0.001, max: 1, paso: 0.01 },
-    { id: "incremento", etiqueta: "Incremento", defecto: 0.02, min: 0.001, max: 1, paso: 0.01 },
-    { id: "maximo", etiqueta: "Máximo", defecto: 0.2, min: 0.01, max: 1, paso: 0.01 },
+    { id: "inicio", etiqueta: tr("Inicio"), defecto: 0.02, min: 0.001, max: 1, paso: 0.01 },
+    { id: "incremento", etiqueta: tr("Incremento"), defecto: 0.02, min: 0.001, max: 1, paso: 0.01 },
+    { id: "maximo", etiqueta: tr("Máximo"), defecto: 0.2, min: 0.01, max: 1, paso: 0.01 },
   ],
   pivotes: [],
   williams: [
     periodo(14),
-    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: -20, min: -50, max: 0 },
-    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: -80, min: -100, max: -50 },
+    { id: "sobrecompra", etiqueta: tr("Nivel de sobrecompra"), defecto: -20, min: -50, max: 0 },
+    { id: "sobreventa", etiqueta: tr("Nivel de sobreventa"), defecto: -80, min: -100, max: -50 },
   ],
   mfi: [
     periodo(14),
-    { id: "sobrecompra", etiqueta: "Nivel de sobrecompra", defecto: 80, min: 50, max: 100 },
-    { id: "sobreventa", etiqueta: "Nivel de sobreventa", defecto: 20, min: 0, max: 50 },
+    { id: "sobrecompra", etiqueta: tr("Nivel de sobrecompra"), defecto: 80, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: tr("Nivel de sobreventa"), defecto: 20, min: 0, max: 50 },
   ],
   momentum: [periodo(10)],
   roc: [periodo(9)],
   keltner: [
     periodo(20),
-    { id: "multiplicador", etiqueta: "Multiplicador", defecto: 2, min: 0.1, max: 10, paso: 0.1 },
-    { id: "periodoAtr", etiqueta: "Periodo ATR", defecto: 10, min: 1, max: 200 },
+    { id: "multiplicador", etiqueta: tr("Multiplicador"), defecto: 2, min: 0.1, max: 10, paso: 0.1 },
+    { id: "periodoAtr", etiqueta: tr("Periodo ATR"), defecto: 10, min: 1, max: 200 },
   ],
   donchian: [periodo(20)],
-  vprofile: [{ id: "filas", etiqueta: "Número de filas", defecto: 24, min: 6, max: 100 }],
+  vprofile: [{ id: "filas", etiqueta: tr("Número de filas"), defecto: 24, min: 6, max: 100 }],
+  hma: [periodo(21)],
+  dema: [periodo(21)],
+  tema: [periodo(21)],
+  stochrsi: [
+    { id: "periodoRsi", etiqueta: tr("Longitud del RSI"), defecto: 14, min: 1, max: 200 },
+    periodo(14, tr("Longitud del estocástico")),
+    { id: "k", etiqueta: tr("%K suavizado"), defecto: 3, min: 1, max: 50 },
+    { id: "d", etiqueta: tr("%D suavizado"), defecto: 3, min: 1, max: 50 },
+    { id: "sobrecompra", etiqueta: tr("Nivel de sobrecompra"), defecto: 80, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: tr("Nivel de sobreventa"), defecto: 20, min: 0, max: 50 },
+  ],
+  aroon: [periodo(25)],
+  cmf: [periodo(20)],
+  squeeze: [
+    periodo(20),
+    { id: "multBb", etiqueta: tr("Multiplicador Bollinger"), defecto: 2, min: 0.1, max: 10, paso: 0.1 },
+    { id: "multKc", etiqueta: tr("Multiplicador Keltner"), defecto: 1.5, min: 0.1, max: 10, paso: 0.1 },
+  ],
+  rs: [],
+  mansfield: [periodo(52, tr("Media de la fuerza relativa"))],
+  cruces: [
+    { id: "rapida", etiqueta: tr("Media rápida"), defecto: 50, min: 1, max: 500 },
+    { id: "lenta", etiqueta: tr("Media lenta"), defecto: 200, min: 1, max: 1000 },
+    { id: "exponencial", etiqueta: tr("Medias exponenciales (EMA) en vez de simples (1 = sí, 0 = no)"), defecto: 0, min: 0, max: 1 },
+  ],
+  patrones: [
+    { id: "doji", etiqueta: tr("Marcar también los doji (1 = sí, 0 = no)"), defecto: 0, min: 0, max: 1 },
+    { id: "texto", etiqueta: tr("Nombre del patrón junto a la flecha (1 = sí, 0 = no)"), defecto: 1, min: 0, max: 1 },
+  ],
+  divergencias: [
+    periodo(14, tr("Longitud del RSI")),
+    { id: "lado", etiqueta: tr("Velas a cada lado del pivote"), defecto: 5, min: 2, max: 30 },
+    { id: "distancia", etiqueta: tr("Distancia máxima entre pivotes"), defecto: 60, min: 5, max: 300 },
+    { id: "sobrecompra", etiqueta: tr("Nivel de sobrecompra"), defecto: 70, min: 50, max: 100 },
+    { id: "sobreventa", etiqueta: tr("Nivel de sobreventa"), defecto: 30, min: 0, max: 50 },
+  ],
 };
 
+/** Osciladores a los que se puede añadir una media de su propia línea («indicador sobre indicador»). */
+export const ADMITE_MEDIA = new Set(["rsi", "cci", "mfi", "obv", "atr", "momentum", "roc", "williams", "cmf", "rs", "mansfield"]);
+
+const PARAMETRO_MEDIA: ParametroIndicador = {
+  id: "media",
+  etiqueta: tr("Media (SMA) de la línea · 0 = sin media"),
+  defecto: 0,
+  min: 0,
+  max: 500,
+};
+for (const tipo of ADMITE_MEDIA) PARAMETROS[tipo] = [...(PARAMETROS[tipo] ?? []), PARAMETRO_MEDIA];
+
+/** Indicadores que se pueden calcular con velas de una temporalidad mayor que la del gráfico. */
+export const ADMITE_TEMPORALIDAD = new Set([
+  "sma", "ema", "hma", "dema", "tema", "vwma", "bb", "keltner", "donchian", "supertrend", "psar", "ichimoku",
+  "rsi", "macd", "stoch", "stochrsi", "cci", "atr", "adx", "mfi", "williams", "momentum", "roc", "aroon", "cmf",
+]);
+
+/** Indicadores que comparan con otro símbolo. */
+export const USA_SIMBOLO = new Set(["rs", "mansfield"]);
+
 /** Indicadores en los que se puede elegir el precio de origen (cierre, apertura, HL2…). */
-export const ADMITE_FUENTE = new Set(["sma", "ema", "bb", "rsi", "macd", "momentum", "roc"]);
+export const ADMITE_FUENTE = new Set(["sma", "ema", "hma", "dema", "tema", "bb", "rsi", "macd", "momentum", "roc", "stochrsi"]);
 
 export const FUENTES: { id: FuentePrecio; etiqueta: string }[] = [
-  { id: "close", etiqueta: "Cierre" },
-  { id: "open", etiqueta: "Apertura" },
-  { id: "high", etiqueta: "Máximo" },
-  { id: "low", etiqueta: "Mínimo" },
-  { id: "hl2", etiqueta: "(Máx + Mín) / 2" },
-  { id: "hlc3", etiqueta: "(Máx + Mín + Cierre) / 3" },
-  { id: "ohlc4", etiqueta: "(A + Máx + Mín + C) / 4" },
+  { id: "close", etiqueta: tr("Cierre") },
+  { id: "open", etiqueta: tr("Apertura") },
+  { id: "high", etiqueta: tr("Máximo") },
+  { id: "low", etiqueta: tr("Mínimo") },
+  { id: "hl2", etiqueta: tr("(Máx + Mín) / 2") },
+  { id: "hlc3", etiqueta: tr("(Máx + Mín + Cierre) / 3") },
+  { id: "ohlc4", etiqueta: tr("(A + Máx + Mín + C) / 4") },
 ];
 
 export interface DefinicionLinea {
@@ -149,8 +228,8 @@ export interface DefinicionLinea {
   soloColor?: boolean;
 }
 
-const unica = (color: string, etiqueta = "Línea"): DefinicionLinea[] => [{ id: "linea", etiqueta, color }];
-const NIVELES: DefinicionLinea = { id: "niveles", etiqueta: "Niveles", color: "#787b86", grosor: 1, trazo: "dashed" };
+const unica = (color: string, etiqueta = tr("Línea")): DefinicionLinea[] => [{ id: "linea", etiqueta, color }];
+const NIVELES: DefinicionLinea = { id: "niveles", etiqueta: tr("Niveles"), color: "#787b86", grosor: 1, trazo: "dashed" };
 
 /** Líneas que pinta cada indicador, con su estilo por defecto. El usuario puede cambiar cada una. */
 export const LINEAS: Record<string, DefinicionLinea[]> = {
@@ -159,16 +238,16 @@ export const LINEAS: Record<string, DefinicionLinea[]> = {
   vwap: unica("#9c27b0", "VWAP"),
   vwma: unica("#00bcd4", "VWMA"),
   bb: [
-    { id: "superior", etiqueta: "Banda superior", color: "#2962ff", grosor: 1, trazo: "dashed" },
-    { id: "base", etiqueta: "Media (base)", color: "#ff9800", grosor: 1 },
-    { id: "inferior", etiqueta: "Banda inferior", color: "#2962ff", grosor: 1, trazo: "dashed" },
+    { id: "superior", etiqueta: tr("Banda superior"), color: "#2962ff", grosor: 1, trazo: "dashed" },
+    { id: "base", etiqueta: tr("Media (base)"), color: "#ff9800", grosor: 1 },
+    { id: "inferior", etiqueta: tr("Banda inferior"), color: "#2962ff", grosor: 1, trazo: "dashed" },
   ],
   rsi: [{ id: "linea", etiqueta: "RSI", color: "#7e57c2" }, NIVELES],
   macd: [
     { id: "macd", etiqueta: "MACD", color: "#2962ff" },
-    { id: "senal", etiqueta: "Señal", color: "#ff9800" },
-    { id: "histSube", etiqueta: "Histograma positivo", color: "#089981", soloColor: true },
-    { id: "histBaja", etiqueta: "Histograma negativo", color: "#f23645", soloColor: true },
+    { id: "senal", etiqueta: tr("Señal"), color: "#ff9800" },
+    { id: "histSube", etiqueta: tr("Histograma positivo"), color: "#089981", soloColor: true },
+    { id: "histBaja", etiqueta: tr("Histograma negativo"), color: "#f23645", soloColor: true },
   ],
   stoch: [
     { id: "k", etiqueta: "%K", color: "#2962ff" },
@@ -179,8 +258,8 @@ export const LINEAS: Record<string, DefinicionLinea[]> = {
   obv: unica("#089981", "OBV"),
   atr: unica("#f23645", "ATR"),
   supertrend: [
-    { id: "alcista", etiqueta: "Tendencia alcista", color: "#089981" },
-    { id: "bajista", etiqueta: "Tendencia bajista", color: "#f23645" },
+    { id: "alcista", etiqueta: tr("Tendencia alcista"), color: "#089981" },
+    { id: "bajista", etiqueta: tr("Tendencia bajista"), color: "#f23645" },
   ],
   adx: [
     { id: "adx", etiqueta: "ADX", color: "#ff9800" },
@@ -188,11 +267,11 @@ export const LINEAS: Record<string, DefinicionLinea[]> = {
     { id: "mdi", etiqueta: "−DI", color: "#f23645", grosor: 1 },
   ],
   psar: [
-    { id: "alcista", etiqueta: "SAR alcista", color: "#089981" },
-    { id: "bajista", etiqueta: "SAR bajista", color: "#f23645" },
+    { id: "alcista", etiqueta: tr("SAR alcista"), color: "#089981" },
+    { id: "bajista", etiqueta: tr("SAR bajista"), color: "#f23645" },
   ],
   pivotes: [
-    { id: "p", etiqueta: "Pivote (P)", color: "#ff9800", grosor: 1 },
+    { id: "p", etiqueta: tr("Pivote (P)"), color: "#ff9800", grosor: 1 },
     { id: "r1", etiqueta: "R1", color: "#f23645", grosor: 1 },
     { id: "r2", etiqueta: "R2", color: "#f23645", grosor: 1, trazo: "dashed" },
     { id: "r3", etiqueta: "R3", color: "#f23645", grosor: 1, trazo: "dotted" },
@@ -202,36 +281,81 @@ export const LINEAS: Record<string, DefinicionLinea[]> = {
   ],
   williams: [{ id: "linea", etiqueta: "%R", color: "#7e57c2" }, NIVELES],
   mfi: [{ id: "linea", etiqueta: "MFI", color: "#00bcd4" }, NIVELES],
-  momentum: [{ id: "linea", etiqueta: "Momentum", color: "#2962ff" }, { ...NIVELES, etiqueta: "Nivel cero" }],
-  roc: [{ id: "linea", etiqueta: "ROC", color: "#2962ff" }, { ...NIVELES, etiqueta: "Nivel cero" }],
+  momentum: [{ id: "linea", etiqueta: tr("Momentum"), color: "#2962ff" }, { ...NIVELES, etiqueta: tr("Nivel cero") }],
+  roc: [{ id: "linea", etiqueta: "ROC", color: "#2962ff" }, { ...NIVELES, etiqueta: tr("Nivel cero") }],
   keltner: [
-    { id: "superior", etiqueta: "Banda superior", color: "#2962ff", grosor: 1 },
-    { id: "base", etiqueta: "Media (base)", color: "#ff9800", grosor: 1 },
-    { id: "inferior", etiqueta: "Banda inferior", color: "#2962ff", grosor: 1 },
+    { id: "superior", etiqueta: tr("Banda superior"), color: "#2962ff", grosor: 1 },
+    { id: "base", etiqueta: tr("Media (base)"), color: "#ff9800", grosor: 1 },
+    { id: "inferior", etiqueta: tr("Banda inferior"), color: "#2962ff", grosor: 1 },
   ],
   donchian: [
-    { id: "superior", etiqueta: "Máximo", color: "#2962ff", grosor: 1 },
-    { id: "base", etiqueta: "Punto medio", color: "#ff9800", grosor: 1, trazo: "dashed" },
-    { id: "inferior", etiqueta: "Mínimo", color: "#2962ff", grosor: 1 },
+    { id: "superior", etiqueta: tr("Máximo"), color: "#2962ff", grosor: 1 },
+    { id: "base", etiqueta: tr("Punto medio"), color: "#ff9800", grosor: 1, trazo: "dashed" },
+    { id: "inferior", etiqueta: tr("Mínimo"), color: "#2962ff", grosor: 1 },
   ],
   vprofile: [
-    { id: "sube", etiqueta: "Volumen comprador", color: "#089981", soloColor: true },
-    { id: "baja", etiqueta: "Volumen vendedor", color: "#f23645", soloColor: true },
-    { id: "poc", etiqueta: "POC (precio con más volumen)", color: "#ff9800", grosor: 1 },
+    { id: "sube", etiqueta: tr("Volumen comprador"), color: "#089981", soloColor: true },
+    { id: "baja", etiqueta: tr("Volumen vendedor"), color: "#f23645", soloColor: true },
+    { id: "poc", etiqueta: tr("POC (precio con más volumen)"), color: "#ff9800", grosor: 1 },
+  ],
+  hma: unica("#e91e63", "Media"),
+  dema: unica("#00bcd4", "Media"),
+  tema: unica("#4caf50", "Media"),
+  stochrsi: [
+    { id: "k", etiqueta: "%K", color: "#2962ff" },
+    { id: "d", etiqueta: "%D", color: "#ff9800" },
+    NIVELES,
+  ],
+  aroon: [
+    { id: "arriba", etiqueta: tr("Aroon alcista"), color: "#ff9800" },
+    { id: "abajo", etiqueta: tr("Aroon bajista"), color: "#2962ff" },
+  ],
+  cmf: [{ id: "linea", etiqueta: "CMF", color: "#089981" }, { ...NIVELES, etiqueta: tr("Nivel cero") }],
+  squeeze: [
+    { id: "subeFuerte", etiqueta: tr("Momento positivo creciendo"), color: "#00e676", soloColor: true },
+    { id: "subeDebil", etiqueta: tr("Momento positivo menguando"), color: "#089981", soloColor: true },
+    { id: "bajaFuerte", etiqueta: tr("Momento negativo creciendo"), color: "#ff5252", soloColor: true },
+    { id: "bajaDebil", etiqueta: tr("Momento negativo menguando"), color: "#b22833", soloColor: true },
+    { id: "comprimido", etiqueta: tr("Compresión activa (punto)"), color: "#f23645", soloColor: true },
+    { id: "libre", etiqueta: tr("Sin compresión (punto)"), color: "#9598a1", soloColor: true },
+  ],
+  rs: [{ id: "linea", etiqueta: tr("Fuerza relativa"), color: "#2962ff" }],
+  mansfield: [{ id: "linea", etiqueta: tr("RS Mansfield"), color: "#2962ff" }, { ...NIVELES, etiqueta: tr("Nivel cero") }],
+  cruces: [
+    { id: "rapida", etiqueta: tr("Media rápida"), color: "#ff9800" },
+    { id: "lenta", etiqueta: tr("Media lenta"), color: "#2962ff" },
+    { id: "dorado", etiqueta: tr("Cruce dorado (al alza)"), color: "#089981", soloColor: true },
+    { id: "muerte", etiqueta: tr("Cruce de la muerte (a la baja)"), color: "#f23645", soloColor: true },
+  ],
+  patrones: [
+    { id: "alcista", etiqueta: tr("Patrón alcista"), color: "#089981", soloColor: true },
+    { id: "bajista", etiqueta: tr("Patrón bajista"), color: "#f23645", soloColor: true },
+    { id: "neutral", etiqueta: tr("Doji"), color: "#9598a1", soloColor: true },
+  ],
+  divergencias: [
+    { id: "linea", etiqueta: "RSI", color: "#7e57c2" },
+    NIVELES,
+    { id: "alcista", etiqueta: tr("Divergencia alcista"), color: "#089981" },
+    { id: "bajista", etiqueta: tr("Divergencia bajista"), color: "#f23645" },
   ],
   ichimoku: [
-    { id: "tenkan", etiqueta: "Tenkan-sen", color: "#2962ff", grosor: 1 },
-    { id: "kijun", etiqueta: "Kijun-sen", color: "#b71c1c", grosor: 1 },
-    { id: "spanA", etiqueta: "Senkou span A", color: "#089981", grosor: 1 },
-    { id: "spanB", etiqueta: "Senkou span B", color: "#f23645", grosor: 1 },
-    { id: "chikou", etiqueta: "Chikou span", color: "#ab47bc", grosor: 1 },
+    { id: "tenkan", etiqueta: tr("Tenkan-sen"), color: "#2962ff", grosor: 1 },
+    { id: "kijun", etiqueta: tr("Kijun-sen"), color: "#b71c1c", grosor: 1 },
+    { id: "spanA", etiqueta: tr("Senkou span A"), color: "#089981", grosor: 1 },
+    { id: "spanB", etiqueta: tr("Senkou span B"), color: "#f23645", grosor: 1 },
+    { id: "chikou", etiqueta: tr("Chikou span"), color: "#ab47bc", grosor: 1 },
   ],
 };
 
+// La media opcional de la línea («indicador sobre indicador»): se dibuja solo si su periodo es mayor que 0.
+for (const tipo of ADMITE_MEDIA) {
+  LINEAS[tipo] = [...(LINEAS[tipo] ?? []), { id: "media", etiqueta: tr("Media de la línea"), color: "#f7a600", grosor: 1 }];
+}
+
 export const TRAZOS_LINEA: { id: TrazoLinea; etiqueta: string }[] = [
-  { id: "solid", etiqueta: "Continua" },
-  { id: "dashed", etiqueta: "Discontinua" },
-  { id: "dotted", etiqueta: "Punteada" },
+  { id: "solid", etiqueta: tr("Continua") },
+  { id: "dashed", etiqueta: tr("Discontinua") },
+  { id: "dotted", etiqueta: tr("Punteada") },
 ];
 
 export function estiloPorDefecto(definicion: DefinicionLinea): EstiloLineaIndicador {
@@ -280,16 +404,23 @@ export function valorParametro(indicador: IndicadorActivo, id: string): number {
   return Math.min(definicion.max, Math.max(definicion.min, crudo));
 }
 
-/** Texto corto para la leyenda, p. ej. «SMA 20 cierre» o «MACD 12 26 9». */
+/** Texto corto para la leyenda, p. ej. «SMA 20 cierre», «MACD 12 26 9» o «RSI 14 · media 9 · 1D». */
 export function resumenIndicador(indicador: IndicadorActivo): string {
   const valores = (PARAMETROS[indicador.tipo] ?? [])
-    .filter((parametro) => !parametro.id.startsWith("sobre"))
-    .map((parametro) => valorParametro(indicador, parametro.id).toLocaleString("es-ES"));
+    .filter((parametro) => !parametro.id.startsWith("sobre") && parametro.id !== "media" && parametro.max !== 1)
+    .map((parametro) => valorParametro(indicador, parametro.id).toLocaleString(LOCALE));
   const fuente =
     indicador.fuente && indicador.fuente !== "close"
       ? FUENTES.find((item) => item.id === indicador.fuente)?.etiqueta.toLowerCase()
       : undefined;
-  return [...valores, ...(fuente ? [fuente] : [])].join(" ");
+  const media = ADMITE_MEDIA.has(indicador.tipo) ? valorParametro(indicador, "media") : 0;
+  const extras = [
+    ...(fuente ? [fuente] : []),
+    ...(media > 0 ? [tr("· media {0}", media)] : []),
+    ...(USA_SIMBOLO.has(indicador.tipo) ? [`· vs ${indicador.simbolo?.trim() || tr("índice")}`] : []),
+    ...(indicador.temporalidad && ADMITE_TEMPORALIDAD.has(indicador.tipo) ? [`· ${indicador.temporalidad}`] : []),
+  ];
+  return [...valores, ...extras].join(" ");
 }
 
 export function nombreIndicador(id: string): string {
@@ -310,7 +441,18 @@ export function nombreCortoIndicador(id: string): string {
     roc: "ROC",
     keltner: "KC",
     donchian: "DC",
-    vprofile: "Perfil vol.",
+    vprofile: tr("Perfil vol."),
+    hma: "HMA",
+    dema: "DEMA",
+    tema: "TEMA",
+    stochrsi: tr("Stoch RSI"),
+    cmf: "CMF",
+    squeeze: "Squeeze",
+    rs: tr("Fuerza rel."),
+    mansfield: tr("RS Mansfield"),
+    patrones: "Patrones",
+    cruces: "Cruces",
+    divergencias: "Div. RSI",
   };
   return cortos[id] ?? nombreIndicador(id);
 }

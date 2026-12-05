@@ -15,6 +15,8 @@ import {
 } from "@/state/repeticion";
 import type { Vela } from "@/types/market";
 
+import { tr } from "@/i18n";
+
 /** Capa sobre el gráfico mientras eliges la vela desde la que empieza la repetición. */
 export function SelectorInicioRepeticion({ graficoRef, velas }: { graficoRef: RefObject<IChartApi | null>; velas: Vela[] }) {
   const [x, setX] = useState<number | null>(null);
@@ -62,7 +64,7 @@ export function SelectorInicioRepeticion({ graficoRef, velas }: { graficoRef: Re
         </>
       ) : null}
       <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-md border border-tv-accent/60 bg-tv-panel/95 px-3 py-1.5 text-[12px] shadow-lg">
-        <b>Repetición:</b> haz clic en la vela desde la que quieres empezar · <span className="text-tv-muted">Esc cancela</span>
+        <b>{tr("Repetición:")}</b> {" "}{tr("haz clic en la vela desde la que quieres empezar ·")}{" "} <span className="text-tv-muted">{tr("Esc cancela")}</span>
       </div>
     </div>
   );
@@ -120,13 +122,13 @@ export function BarraRepeticion({ velas }: { velas: Vela[] }) {
 
   return (
     <div className="absolute bottom-9 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-md border border-tv-border bg-tv-panel/95 px-2 py-1 text-[12px] shadow-2xl shadow-black/50">
-      <span className="mr-1 font-semibold text-tv-accent">Repetición</span>
-      <button type="button" className={boton} title="Elegir la vela de inicio" onClick={elegirInicio}>
+      <span className="mr-1 font-semibold text-tv-accent">{tr("Repetición")}</span>
+      <button type="button" className={boton} title={tr("Elegir la vela de inicio")} onClick={elegirInicio}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
           <path d="M12 3v18M5 12h4M15 12h4" />
         </svg>
       </button>
-      <button type="button" className={boton} title="Vela anterior (Mayús+←)" disabled={sinCorte} onClick={() => moverRef.current(-1)}>
+      <button type="button" className={boton} title={tr("Vela anterior (Mayús+←)")} disabled={sinCorte} onClick={() => moverRef.current(-1)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M6 5h2v14H6zM19 5v14L9 12z" />
         </svg>
@@ -134,7 +136,7 @@ export function BarraRepeticion({ velas }: { velas: Vela[] }) {
       <button
         type="button"
         className={boton}
-        title={reproduciendo ? "Pausa (Mayús+Espacio)" : "Reproducir (Mayús+Espacio)"}
+        title={reproduciendo ? tr("Pausa (Mayús+Espacio)") : tr("Reproducir (Mayús+Espacio)")}
         disabled={sinCorte || (alFinal && !reproduciendo)}
         onClick={() => fijarReproduciendo(!reproduciendo)}
       >
@@ -148,14 +150,14 @@ export function BarraRepeticion({ velas }: { velas: Vela[] }) {
           </svg>
         )}
       </button>
-      <button type="button" className={boton} title="Vela siguiente (Mayús+→)" disabled={sinCorte || alFinal} onClick={() => moverRef.current(1)}>
+      <button type="button" className={boton} title={tr("Vela siguiente (Mayús+→)")} disabled={sinCorte || alFinal} onClick={() => moverRef.current(1)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M16 5h2v14h-2zM5 5v14l10-7z" />
         </svg>
       </button>
       <select
         className="h-7 rounded border border-tv-border bg-tv-panel px-1 text-tv-text"
-        title="Velocidad"
+        title={tr("Velocidad")}
         value={intervalo}
         onChange={(evento) => fijarIntervalo(Number(evento.target.value))}
       >
@@ -166,9 +168,9 @@ export function BarraRepeticion({ velas }: { velas: Vela[] }) {
         ))}
       </select>
       <span className="mx-1 min-w-[96px] text-center text-tv-muted tabular-nums">
-        {sinCorte ? "Elige inicio" : formatoFecha(corte, estado.temporalidad)}
+        {sinCorte ? tr("Elige inicio") : formatoFecha(corte, estado.temporalidad)}
       </span>
-      <button type="button" className={boton} title="Salir de la repetición" onClick={salirRepeticion}>
+      <button type="button" className={boton} title={tr("Salir de la repetición")} onClick={salirRepeticion}>
         <IconoCerrar size={14} />
       </button>
     </div>

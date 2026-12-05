@@ -2,36 +2,50 @@ import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef } from "react";
 import { IconoCerrar } from "@/components/icons/Icons";
 import { formatoPrecio } from "@/lib/chart/format";
-import { cargarCotizacion } from "@/lib/market/yahoo";
+import { Evaluador, type Condicion } from "@/lib/condiciones";
+import { cargarDibujos } from "@/lib/drawings/storage";
+import { cargarCotizacion, cargarVelas } from "@/lib/market/yahoo";
 import { useChartSession } from "@/state/chartSession";
 import {
   actualizarAlerta,
   anotarDisparada,
   descartarDisparada,
   leerAlertas,
-  textoCondicion,
+  textoAlerta,
   useAlertas,
   useDisparadas,
   type Alerta,
 } from "@/state/alertas";
+import { avisarSegundoPlano } from "@/lib/tauri/bandeja";
+
+import { LOCALE, tr } from "@/i18n";
 
 const CADA = 30_000;
 
 /**
- * Comprueba las alertas activas cada 30 s con el último precio de cada símbolo
- * (solo mientras la app está abierta) y avisa cuando se cumplen.
+ * Comprueba las alertas activas cada 30 s (también con la ventana oculta en la
+ * bandeja del sistema) y avisa cuando se cumplen. Las de precio usan el último
+ * precio; las avanzadas, las velas de su temporalidad.
  */
 export function VigilanteAlertas() {
   const alertas = useAlertas();
   const previosRef = useRef(new Map<string, number>());
+  const estadosRef = useRef(new Map<string, boolean>());
   const hayActivas = alertas.some((alerta) => alerta.activa);
+
+  // Con alertas activas, cerrar la ventana la deja en la bandeja para seguir vigilando.
+  useEffect(() => {
+    avisarSegundoPlano(hayActivas);
+  }, [hayActivas]);
 
   useEffect(() => {
     if (!hayActivas) return;
     let cancelado = false;
     const comprobar = async () => {
       const activas = leerAlertas().filter((alerta) => alerta.activa);
-      const tickers = [...new Set(activas.map((alerta) => alerta.ticker))];
+      await comprobarAvanzadas(activas.filter((alerta) => alerta.avanzada), estadosRef.current, () => cancelado);
+      if (cancelado) return;
+      const tickers = [...new Set(activas.filter((alerta) => !alerta.avanzada).map((alerta) => alerta.ticker))];
       for (const ticker of tickers) {
         let precio: number;
         try {
@@ -40,7 +54,7 @@ export function VigilanteAlertas() {
           continue;
         }
         if (cancelado) return;
-        for (const alerta of leerAlertas().filter((a) => a.activa && a.ticker === ticker)) {
+        for (const alerta of leerAlertas().filter((a) => a.activa && !a.avanzada && a.ticker === ticker)) {
           const previo = previosRef.current.get(alerta.id);
           previosRef.current.set(alerta.id, precio);
           if (cumple(alerta, previo, precio)) void disparar(alerta, precio);
@@ -74,12 +88,61 @@ export function cumple(alerta: Alerta, previo: number | undefined, precio: numbe
   return (previo < alerta.precio && precio >= alerta.precio) || (previo > alerta.precio && precio <= alerta.precio);
 }
 
+/**
+ * Alertas avanzadas: se agrupan por símbolo y temporalidad para descargar las
+ * velas una sola vez. Saltan cuando la condición pasa a cumplirse (si son
+ * repetitivas, solo al pasar de «no se cumple» a «se cumple»).
+ */
+async function comprobarAvanzadas(alertas: Alerta[], estados: Map<string, boolean>, cancelado: () => boolean) {
+  const grupos = new Map<string, Alerta[]>();
+  for (const alerta of alertas) {
+    const clave = `${alerta.ticker}|${alerta.avanzada!.temporalidad}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), alerta]);
+  }
+  for (const grupo of grupos.values()) {
+    const { ticker, avanzada } = grupo[0]!;
+    let velas;
+    try {
+      velas = await cargarVelas(ticker, avanzada!.temporalidad);
+    } catch {
+      continue;
+    }
+    if (cancelado()) return;
+    const evaluador = new Evaluador(velas);
+    for (const alerta of grupo) {
+      const condiciones = condicionesActuales(alerta);
+      if (!condiciones) {
+        // La línea de la alerta se ha borrado del gráfico.
+        actualizarAlerta(alerta.id, { activa: false });
+        continue;
+      }
+      const ahora = evaluador.cumpleTodas(condiciones);
+      const antes = estados.get(alerta.id);
+      estados.set(alerta.id, ahora);
+      if (ahora && (alerta.unaVez || antes !== true)) void disparar(alerta, velas[velas.length - 1]?.close ?? 0);
+    }
+  }
+}
+
+/** Las condiciones de la alerta con la posición actual de su línea (por si se ha movido). */
+function condicionesActuales(alerta: Alerta): Condicion[] | null {
+  const { condiciones, dibujo } = alerta.avanzada!;
+  if (!dibujo) return condiciones;
+  const actual = cargarDibujos(dibujo.clave).find((item) => item.id === dibujo.id);
+  if (!actual) return null;
+  return condiciones.map((condicion) =>
+    condicion.tipo === "comparar" && condicion.b.tipo === "linea"
+      ? { ...condicion, b: { ...condicion.b, puntos: actual.puntos.slice(0, 2) } }
+      : condicion,
+  );
+}
+
 async function disparar(alerta: Alerta, precio: number) {
   actualizarAlerta(alerta.id, { disparada: Date.now(), ...(alerta.unaVez ? { activa: false } : {}) });
   anotarDisparada({ alerta, precio, cuando: Date.now() });
   pitar();
-  const titulo = `🔔 ${alerta.ticker} ${textoCondicion(alerta).toLowerCase()} ${formatoPrecio.format(alerta.precio)}`;
-  const cuerpo = `${alerta.mensaje ? `${alerta.mensaje} · ` : ""}Precio actual: ${formatoPrecio.format(precio)}`;
+  const titulo = `🔔 ${alerta.ticker} ${textoAlerta(alerta, (n) => formatoPrecio.format(n))}`;
+  const cuerpo = tr("{0}Precio actual: {1}", alerta.mensaje ? `${alerta.mensaje} · ` : "", formatoPrecio.format(precio));
   try {
     if (isTauri()) {
       const { isPermissionGranted, requestPermission, sendNotification } = await import("@tauri-apps/plugin-notification");
@@ -129,13 +192,13 @@ function AvisosAlertas() {
           <div className="flex items-start gap-2">
             <span>🔔</span>
             <button type="button" className="flex-1 text-left" onClick={() => elegirSimbolo(alerta.ticker)}>
-              <b>{alerta.ticker}</b> {textoCondicion(alerta).toLowerCase()} {formatoPrecio.format(alerta.precio)}
+              <b>{alerta.ticker}</b> {textoAlerta(alerta, (n) => formatoPrecio.format(n))}
               <span className="block text-[12px] text-tv-muted">
-                Precio: {formatoPrecio.format(precio)} · {new Date(cuando).toLocaleTimeString("es-ES", { timeStyle: "short" })}
+                {tr("Precio:")}{" "} {formatoPrecio.format(precio)} · {new Date(cuando).toLocaleTimeString(LOCALE, { timeStyle: "short" })}
                 {alerta.mensaje ? ` · ${alerta.mensaje}` : ""}
               </span>
             </button>
-            <button type="button" aria-label="Cerrar aviso" className="text-tv-muted hover:text-tv-text" onClick={() => descartarDisparada(alerta.id)}>
+            <button type="button" aria-label={tr("Cerrar aviso")} className="text-tv-muted hover:text-tv-text" onClick={() => descartarDisparada(alerta.id)}>
               <IconoCerrar size={14} />
             </button>
           </div>

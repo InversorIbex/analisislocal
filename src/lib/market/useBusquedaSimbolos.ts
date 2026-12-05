@@ -46,7 +46,7 @@ export function useBusquedaSimbolos(consulta: string, pais?: Pais, tipo?: TipoSi
 function unir(remotos: Simbolo[], locales: Simbolo[], consulta: string): Simbolo[] {
   const texto = normalizar(consulta);
   const empieza = (simbolo: Simbolo) =>
-    normalizar(simbolo.ticker).startsWith(texto) || normalizar(simbolo.nombre).startsWith(texto);
+    [simbolo.ticker, simbolo.nombre, ...(simbolo.alias ?? [])].some((campo) => normalizar(campo).startsWith(texto));
   const mapa = new Map<string, Simbolo>();
   for (const simbolo of locales) if (empieza(simbolo)) mapa.set(simbolo.ticker, simbolo);
   for (const simbolo of remotos) if (!mapa.has(simbolo.ticker)) mapa.set(simbolo.ticker, simbolo);

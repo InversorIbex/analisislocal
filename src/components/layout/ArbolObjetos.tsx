@@ -6,6 +6,8 @@ import { colorIndicador } from "@/lib/chart/pintarIndicadores";
 import { useCerrarAlExterior } from "@/lib/ui/useCerrarAlExterior";
 import { useChartSession } from "@/state/chartSession";
 
+import { tr } from "@/i18n";
+
 /** Panel «Árbol de objetos»: todo lo que hay en el gráfico, con ocultar, bloquear y eliminar. */
 export function ArbolObjetos({ onCerrar }: { onCerrar: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -21,14 +23,14 @@ export function ArbolObjetos({ onCerrar }: { onCerrar: () => void }) {
       className="absolute bottom-1 left-full z-40 ml-1 flex max-h-[70vh] w-72 flex-col rounded-md border border-tv-border bg-tv-panel shadow-2xl shadow-black/50"
     >
       <header className="flex h-10 shrink-0 items-center border-b border-tv-border px-3 text-[13px] font-semibold">
-        Árbol de objetos
+        {tr("Árbol de objetos")}
         <span className="ml-auto text-[11px] font-normal text-tv-muted">
           {estado.ticker} · {estado.temporalidad}
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
-        <Seccion titulo={`Indicadores (${estado.indicadores.length})`} />
-        {estado.indicadores.length === 0 ? <Vacio texto="Sin indicadores" /> : null}
+        <Seccion titulo={tr("Indicadores ({0})", estado.indicadores.length)} />
+        {estado.indicadores.length === 0 ? <Vacio texto={tr("Sin indicadores")} /> : null}
         {estado.indicadores.map((indicador) => (
           <Fila
             key={indicador.uid}
@@ -37,22 +39,22 @@ export function ArbolObjetos({ onCerrar }: { onCerrar: () => void }) {
             texto={`${nombreIndicador(indicador.tipo)} ${resumenIndicador(indicador)}`}
           >
             <Accion
-              nombre={indicador.oculto ? "Mostrar" : "Ocultar"}
+              nombre={indicador.oculto ? tr("Mostrar") : tr("Ocultar")}
               onClick={() => actualizarIndicador(indicador.uid, { oculto: !indicador.oculto })}
             >
               <IconoOjo size={15} cerrado={indicador.oculto} />
             </Accion>
-            <Accion nombre="Configuración" onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}>
+            <Accion nombre={tr("Configuración")} onClick={() => abrirAjustes({ modo: "editar", uid: indicador.uid })}>
               <IconoEngranaje size={15} />
             </Accion>
-            <Accion nombre="Eliminar" onClick={() => quitarIndicador(indicador.uid)}>
+            <Accion nombre={tr("Eliminar")} onClick={() => quitarIndicador(indicador.uid)}>
               <IconoPapelera size={15} />
             </Accion>
           </Fila>
         ))}
 
-        <Seccion titulo={`Dibujos (${dibujos.length})`} />
-        {dibujos.length === 0 ? <Vacio texto="Sin dibujos en este gráfico" /> : null}
+        <Seccion titulo={tr("Dibujos ({0})", dibujos.length)} />
+        {dibujos.length === 0 ? <Vacio texto={tr("Sin dibujos en este gráfico")} /> : null}
         {dibujos.map((dibujo) => (
           <Fila
             key={dibujo.id}
@@ -65,19 +67,19 @@ export function ArbolObjetos({ onCerrar }: { onCerrar: () => void }) {
             texto={dibujo.texto ? `${nombreHerramienta(dibujo.tipo)}: ${dibujo.texto}` : nombreHerramienta(dibujo.tipo)}
           >
             <Accion
-              nombre={dibujo.oculto ? "Mostrar" : "Ocultar"}
+              nombre={dibujo.oculto ? tr("Mostrar") : tr("Ocultar")}
               onClick={() => actualizarDibujo(dibujo.id, { oculto: !dibujo.oculto })}
             >
               <IconoOjo size={15} cerrado={dibujo.oculto} />
             </Accion>
             <Accion
-              nombre={dibujo.bloqueado ? "Desbloquear" : "Bloquear"}
+              nombre={dibujo.bloqueado ? tr("Desbloquear") : tr("Bloquear")}
               activo={dibujo.bloqueado}
               onClick={() => actualizarDibujo(dibujo.id, { bloqueado: !dibujo.bloqueado })}
             >
               <IconoCandado size={15} abierto={!dibujo.bloqueado} />
             </Accion>
-            <Accion nombre="Eliminar" onClick={() => eliminarDibujo(dibujo.id)}>
+            <Accion nombre={tr("Eliminar")} onClick={() => eliminarDibujo(dibujo.id)}>
               <IconoPapelera size={15} />
             </Accion>
           </Fila>

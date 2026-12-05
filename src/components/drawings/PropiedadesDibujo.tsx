@@ -9,6 +9,8 @@ import { useChartSession } from "@/state/chartSession";
 import type { HerramientaId } from "@/types/chart";
 import type { Dibujo, EstiloLinea, NivelDibujo } from "@/types/drawing";
 
+import { tr } from "@/i18n";
+
 type Pestana = "estilo" | "texto" | "niveles" | "coordenadas";
 
 const LINEALES = new Set<HerramientaId>(["trendline", "info-line", "trend-angle"]);
@@ -36,9 +38,9 @@ const CON_TEXTO = new Set<HerramientaId>(["text", "note", "callout"]);
 const EXTENSIBLES = new Set<HerramientaId>([...LINEALES, "rectangle", "fib-retracement", "fib-extension"]);
 
 const TRAZOS: { id: EstiloLinea; etiqueta: string }[] = [
-  { id: "solid", etiqueta: "Continua" },
-  { id: "dashed", etiqueta: "Discontinua" },
-  { id: "dotted", etiqueta: "Punteada" },
+  { id: "solid", etiqueta: tr("Continua") },
+  { id: "dashed", etiqueta: tr("Discontinua") },
+  { id: "dotted", etiqueta: tr("Punteada") },
 ];
 
 /**
@@ -71,10 +73,10 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
   const fijarNiveles = (lista: NivelDibujo[]) => cambiar({ niveles: lista });
 
   const pestanas: { id: Pestana; etiqueta: string }[] = [
-    { id: "estilo", etiqueta: "Estilo" },
-    ...(CON_TEXTO.has(tipo) ? [{ id: "texto" as const, etiqueta: "Texto" }] : []),
-    ...(tieneNiveles(tipo) ? [{ id: "niveles" as const, etiqueta: "Niveles" }] : []),
-    { id: "coordenadas", etiqueta: "Coordenadas" },
+    { id: "estilo", etiqueta: tr("Estilo") },
+    ...(CON_TEXTO.has(tipo) ? [{ id: "texto" as const, etiqueta: tr("Texto") }] : []),
+    ...(tieneNiveles(tipo) ? [{ id: "niveles" as const, etiqueta: tr("Niveles") }] : []),
+    { id: "coordenadas", etiqueta: tr("Coordenadas") },
   ];
 
   const aceptar = () => {
@@ -87,7 +89,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
     <div data-popup className="fixed inset-0 z-[60] flex items-start justify-center bg-black/55 pt-[8vh]" onMouseDown={onCerrar}>
       <form
         role="dialog"
-        aria-label={`Propiedades de ${nombreHerramienta(tipo)}`}
+        aria-label={tr("Propiedades de {0}", nombreHerramienta(tipo))}
         onMouseDown={(evento) => evento.stopPropagation()}
         onSubmit={(evento) => {
           evento.preventDefault();
@@ -97,7 +99,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
       >
         <header className="flex h-12 shrink-0 items-center justify-between px-5">
           <span className="truncate text-[16px] font-semibold">{nombreHerramienta(tipo)}</span>
-          <button type="button" aria-label="Cerrar" onClick={onCerrar} className="flex h-7 w-7 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text">
+          <button type="button" aria-label={tr("Cerrar")} onClick={onCerrar} className="flex h-7 w-7 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text">
             <IconoCerrar />
           </button>
         </header>
@@ -117,12 +119,12 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
         <div className="min-h-[220px] flex-1 overflow-y-auto px-5 py-4 text-[13px]">
           {pestana === "estilo" ? (
             <div className="flex flex-col gap-3">
-              <Fila etiqueta="Color">
+              <Fila etiqueta={tr("Color")}>
                 <SelectorColor valor={borrador.estilo.color} onCambiar={(color) => cambiarEstilo({ color })} />
               </Fila>
               {PATRONES[tipo] || !CON_TEXTO.has(tipo) || tipo === "callout" ? (
                 <>
-                  <Fila etiqueta="Grosor">
+                  <Fila etiqueta={tr("Grosor")}>
                     <select value={borrador.estilo.grosor} onChange={(e) => cambiarEstilo({ grosor: Number(e.target.value) })} className={claseSelect}>
                       {[1, 2, 3, 4].map((g) => (
                         <option key={g} value={g}>
@@ -131,7 +133,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                       ))}
                     </select>
                   </Fila>
-                  <Fila etiqueta="Trazo">
+                  <Fila etiqueta={tr("Trazo")}>
                     <select value={borrador.estilo.estilo} onChange={(e) => cambiarEstilo({ estilo: e.target.value as EstiloLinea })} className={claseSelect}>
                       {TRAZOS.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -142,7 +144,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                   </Fila>
                 </>
               ) : null}
-              <Fila etiqueta={`Opacidad (${borrador.estilo.opacidad} %)`}>
+              <Fila etiqueta={tr("Opacidad ({0} %)", borrador.estilo.opacidad)}>
                 <input
                   type="range"
                   min={10}
@@ -168,7 +170,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                           })
                         }
                       />
-                      Relleno
+                      {tr("Relleno")}
                     </label>
                   }
                 >
@@ -181,7 +183,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                       type="range"
                       min={0}
                       max={100}
-                      title="Opacidad del relleno"
+                      title={tr("Opacidad del relleno")}
                       value={borrador.relleno?.opacidad ?? 12}
                       onChange={(e) =>
                         cambiar({ relleno: { color: borrador.relleno?.color ?? borrador.estilo.color, opacidad: Number(e.target.value) } })
@@ -194,23 +196,23 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
               {EXTENSIBLES.has(tipo) ? (
                 <>
                   <Casilla
-                    etiqueta="Prolongar a la izquierda"
+                    etiqueta={tr("Prolongar a la izquierda")}
                     valor={!!borrador.extenderIzquierda}
                     onCambiar={(v) => cambiar({ extenderIzquierda: v })}
                   />
                   <Casilla
-                    etiqueta="Prolongar a la derecha"
+                    etiqueta={tr("Prolongar a la derecha")}
                     valor={tipo.startsWith("fib-") ? borrador.extenderDerecha !== false : !!borrador.extenderDerecha}
                     onCambiar={(v) => cambiar({ extenderDerecha: v })}
                   />
                 </>
               ) : null}
               {LINEALES.has(tipo) || tipo === "rectangle" ? (
-                <Casilla etiqueta="Mostrar precios" valor={!!borrador.mostrarPrecios} onCambiar={(v) => cambiar({ mostrarPrecios: v })} />
+                <Casilla etiqueta={tr("Mostrar precios")} valor={!!borrador.mostrarPrecios} onCambiar={(v) => cambiar({ mostrarPrecios: v })} />
               ) : null}
               {tipo === "trendline" || tipo === "trend-angle" ? (
                 <Casilla
-                  etiqueta="Mostrar estadísticas (variación, %, velas, ángulo)"
+                  etiqueta={tr("Mostrar estadísticas (variación, %, velas, ángulo)")}
                   valor={!!borrador.mostrarInfo}
                   onCambiar={(v) => cambiar({ mostrarInfo: v })}
                 />
@@ -228,7 +230,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                 onKeyDown={(e) => e.stopPropagation()}
                 className="w-full rounded border border-tv-border bg-tv-bg px-2 py-1.5 outline-none focus:border-tv-accent"
               />
-              <Fila etiqueta="Tamaño de letra">
+              <Fila etiqueta={tr("Tamaño de letra")}>
                 <select value={borrador.tamTexto ?? 12} onChange={(e) => cambiar({ tamTexto: Number(e.target.value) })} className={claseSelect}>
                   {[10, 11, 12, 14, 16, 20, 24, 28, 32].map((t) => (
                     <option key={t} value={t}>
@@ -266,7 +268,7 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                   />
                   <button
                     type="button"
-                    aria-label="Quitar nivel"
+                    aria-label={tr("Quitar nivel")}
                     className="ml-auto text-tv-muted hover:text-tv-down"
                     onClick={() => fijarNiveles(niveles.filter((_, i) => i !== indice))}
                   >
@@ -280,10 +282,10 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                   className="rounded border border-tv-border px-2 py-1 hover:bg-tv-hover"
                   onClick={() => fijarNiveles([...niveles, { valor: (niveles[niveles.length - 1]?.valor ?? 1) + 0.5, visible: true }])}
                 >
-                  Añadir nivel
+                  {tr("Añadir nivel")}
                 </button>
                 <button type="button" className="rounded px-2 py-1 text-tv-muted hover:bg-tv-hover" onClick={() => cambiar({ niveles: undefined })}>
-                  Niveles por defecto
+                  {tr("Niveles por defecto")}
                 </button>
               </div>
             </div>
@@ -291,11 +293,11 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
 
           {pestana === "coordenadas" ? (
             <div className="flex flex-col gap-2">
-              <p className="text-[12px] text-tv-muted">Escribe el precio exacto de cada punto.</p>
+              <p className="text-[12px] text-tv-muted">{tr("Escribe el precio exacto de cada punto.")}</p>
               {borrador.puntos.map((punto, indice) => (
                 <div key={indice} className="grid grid-cols-[1fr_120px] items-center gap-3">
                   <span>
-                    Punto {indice + 1}
+                    {tr("Punto")}{" "} {indice + 1}
                     <span className="ml-2 text-[12px] text-tv-muted">{formatoFecha(punto.time, temporalidad)}</span>
                   </span>
                   <input
@@ -321,27 +323,27 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
             onChange={(e) => {
               if (e.target.value === "guardar") {
                 guardarPredeterminado(borrador);
-                setAviso("Guardado: los nuevos dibujos de este tipo saldrán así.");
+                setAviso(tr("Guardado: los nuevos dibujos de este tipo saldrán así."));
               }
               if (e.target.value === "borrar") {
                 borrarPredeterminado(tipo);
-                setAviso("Se usará el estilo original de la herramienta.");
+                setAviso(tr("Se usará el estilo original de la herramienta."));
               }
             }}
             className="h-8 rounded border border-tv-border bg-tv-bg px-1 text-[12px] text-tv-muted outline-none"
           >
             <option value="" disabled>
-              Plantilla…
+              {tr("Plantilla…")}
             </option>
-            <option value="guardar">Guardar como predeterminado</option>
-            {predeterminado(tipo) ? <option value="borrar">Volver al estilo original</option> : null}
+            <option value="guardar">{tr("Guardar como predeterminado")}</option>
+            {predeterminado(tipo) ? <option value="borrar">{tr("Volver al estilo original")}</option> : null}
           </select>
           <span className="flex-1 truncate text-[11px] text-tv-up">{aviso}</span>
           <button type="button" onClick={onCerrar} className="rounded border border-tv-border px-3 py-1.5 hover:bg-tv-hover">
-            Cancelar
+            {tr("Cancelar")}
           </button>
           <button type="submit" className="rounded bg-tv-accent px-4 py-1.5 font-medium text-white hover:brightness-110">
-            Aceptar
+            {tr("Aceptar")}
           </button>
         </footer>
       </form>
@@ -375,7 +377,7 @@ function SelectorColor({ valor, onCambiar }: { valor: string; onCambiar: (color:
     <div className="relative">
       <button
         type="button"
-        aria-label="Elegir color"
+        aria-label={tr("Elegir color")}
         onClick={() => setAbierto((a) => !a)}
         className={`flex h-8 w-10 items-center justify-center rounded border ${abierto ? "border-tv-accent" : "border-tv-border hover:border-tv-muted"}`}
       >

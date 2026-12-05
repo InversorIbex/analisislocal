@@ -28,8 +28,11 @@ import {
   type HerramientaId,
   type Iman,
   type IndicadorActivo,
+  type OpcionComparacion,
 } from "@/types/chart";
 import type { Dibujo } from "@/types/drawing";
+
+import { tr } from "@/i18n";
 
 interface BusquedaSimbolo {
   abierta: boolean;
@@ -56,6 +59,7 @@ interface ChartSessionValue {
   elegirSimbolo: (ticker: string) => void;
   agregarComparacion: (ticker: string) => void;
   quitarComparacion: (ticker: string) => void;
+  configurarComparacion: (ticker: string, opcion: OpcionComparacion) => void;
   deshacer: () => void;
   rehacer: () => void;
   setHerramienta: (herramienta: HerramientaId) => void;
@@ -87,6 +91,7 @@ function igual(a: EstadoGrafico, b: EstadoGrafico): boolean {
     a.escala === b.escala &&
     a.cuadricula === b.cuadricula &&
     a.comparaciones.join("|") === b.comparaciones.join("|") &&
+    JSON.stringify(a.opcionesComparacion ?? {}) === JSON.stringify(b.opcionesComparacion ?? {}) &&
     JSON.stringify(a.dibujos) === JSON.stringify(b.dibujos) &&
     JSON.stringify(a.indicadores) === JSON.stringify(b.indicadores)
   );
@@ -245,10 +250,22 @@ export function ChartSessionProvider({ children, panel = 0 }: { children: ReactN
   const quitarComparacion = useCallback(
     (ticker: string) => {
       const actual = presenteRef.current;
+      const opciones = { ...actual.opcionesComparacion };
+      delete opciones[ticker];
       commit({
         ...actual,
         comparaciones: actual.comparaciones.filter((item) => item !== ticker),
+        opcionesComparacion: opciones,
       });
+    },
+    [commit],
+  );
+
+  const configurarComparacion = useCallback(
+    (ticker: string, opcion: OpcionComparacion) => {
+      const actual = presenteRef.current;
+      const previa = actual.opcionesComparacion?.[ticker] ?? {};
+      commit({ ...actual, opcionesComparacion: { ...actual.opcionesComparacion, [ticker]: { ...previa, ...opcion } } });
     },
     [commit],
   );
@@ -465,6 +482,7 @@ export function ChartSessionProvider({ children, panel = 0 }: { children: ReactN
       elegirSimbolo,
       agregarComparacion,
       quitarComparacion,
+      configurarComparacion,
       deshacer,
       rehacer,
       setHerramienta,
@@ -500,6 +518,7 @@ export function ChartSessionProvider({ children, panel = 0 }: { children: ReactN
       elegirSimbolo,
       agregarComparacion,
       quitarComparacion,
+      configurarComparacion,
       deshacer,
       rehacer,
       abrirBusqueda,
@@ -536,6 +555,6 @@ export function ChartSessionProvider({ children, panel = 0 }: { children: ReactN
 
 export function useChartSession() {
   const valor = useContext(ChartSessionContext);
-  if (!valor) throw new Error("useChartSession debe usarse dentro de ChartSessionProvider");
+  if (!valor) throw new Error(tr("useChartSession debe usarse dentro de ChartSessionProvider"));
   return valor;
 }

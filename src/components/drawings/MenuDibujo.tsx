@@ -4,6 +4,7 @@ import { estiloLinea, LINEAS, nombreIndicador, resumenIndicador } from "@/data/i
 import { esOscilador } from "@/lib/chart/pintarIndicadores";
 import { formatoPrecio } from "@/lib/chart/format";
 import { crearDibujo } from "@/lib/drawings/geometry";
+import { claveDibujos } from "@/lib/drawings/storage";
 import { crearAlerta } from "@/state/alertas";
 import { alternarPanel } from "@/state/seguimiento";
 import type { BarraFlotante, EditorTexto, MenuContexto } from "@/components/chart/useDibujos";
@@ -13,16 +14,21 @@ import { useChartSession } from "@/state/chartSession";
 import type { EscalaId } from "@/types/chart";
 import type { EstiloDibujo, EstiloLinea } from "@/types/drawing";
 
+import { tr } from "@/i18n";
+
 const ESCALAS_EJE: { id: EscalaId; etiqueta: string }[] = [
-  { id: "normal", etiqueta: "Escala normal" },
-  { id: "logarithmic", etiqueta: "Escala logarítmica" },
-  { id: "percentage", etiqueta: "Escala porcentual" },
+  { id: "normal", etiqueta: tr("Escala normal") },
+  { id: "logarithmic", etiqueta: tr("Escala logarítmica") },
+  { id: "percentage", etiqueta: tr("Escala porcentual") },
 ];
 
+/** Líneas de dos puntos que pueden llevar alerta (el precio de la línea cambia con el tiempo). */
+const LINEAS_CON_ALERTA = new Set(["trendline", "ray", "extended", "info-line"]);
+
 const TRAZOS: { id: EstiloLinea; etiqueta: string }[] = [
-  { id: "solid", etiqueta: "Continua" },
-  { id: "dashed", etiqueta: "Discontinua" },
-  { id: "dotted", etiqueta: "Punteada" },
+  { id: "solid", etiqueta: tr("Continua") },
+  { id: "dashed", etiqueta: tr("Discontinua") },
+  { id: "dotted", etiqueta: tr("Punteada") },
 ];
 
 export function MenuDibujo({
@@ -82,7 +88,7 @@ function MenuGrafico({ precio, punto, onCerrar }: { precio: number; punto: { tim
           onCerrar();
         }}
       >
-        🔔 Añadir alerta en {formatoPrecio.format(precio)}
+        {tr("🔔 Añadir alerta en")}{" "} {formatoPrecio.format(precio)}
       </OpcionMenu>
       <OpcionMenu
         onClick={() => {
@@ -90,7 +96,7 @@ function MenuGrafico({ precio, punto, onCerrar }: { precio: number; punto: { tim
           onCerrar();
         }}
       >
-        Línea horizontal en {formatoPrecio.format(precio)}
+        {tr("Línea horizontal en")}{" "} {formatoPrecio.format(precio)}
       </OpcionMenu>
       <OpcionMenu
         onClick={() => {
@@ -98,7 +104,7 @@ function MenuGrafico({ precio, punto, onCerrar }: { precio: number; punto: { tim
           onCerrar();
         }}
       >
-        Ver alertas…
+        {tr("Ver alertas…")}
       </OpcionMenu>
     </>
   );
@@ -108,7 +114,7 @@ function MenuEscala({ onCerrar }: { onCerrar: () => void }) {
   const { estado, cambiar } = useChartSession();
   return (
     <>
-      <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">Eje de precios</p>
+      <p className="px-3 pb-1 text-[11px] tracking-wide text-tv-muted uppercase">{tr("Eje de precios")}</p>
       {ESCALAS_EJE.map((opcion) => (
         <button
           key={opcion.id}
@@ -177,7 +183,7 @@ function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; o
           onCerrar();
         }}
       >
-        Configuración…
+        {tr("Configuración…")}
       </OpcionMenu>
       {indicador.eje ? (
         <OpcionMenu
@@ -187,7 +193,7 @@ function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; o
             onCerrar();
           }}
         >
-          Eje vertical automático
+          {tr("Eje vertical automático")}
         </OpcionMenu>
       ) : esOscilador(indicador.tipo) ? (
         <OpcionMenu
@@ -196,7 +202,7 @@ function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; o
             onCerrar();
           }}
         >
-          Fijar máximo y mínimo del eje…
+          {tr("Fijar máximo y mínimo del eje…")}
         </OpcionMenu>
       ) : null}
       <OpcionMenu
@@ -205,7 +211,7 @@ function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; o
           onCerrar();
         }}
       >
-        Ocultar
+        {tr("Ocultar")}
       </OpcionMenu>
       <OpcionMenu
         peligro
@@ -214,7 +220,7 @@ function MenuIndicador({ uid, linea, onCerrar }: { uid: string; linea: string; o
           onCerrar();
         }}
       >
-        Eliminar indicador
+        {tr("Eliminar indicador")}
       </OpcionMenu>
     </>
   );
@@ -227,8 +233,8 @@ function Grosores({ valor, onCambiar }: { valor: number; onCambiar: (grosor: num
         <button
           key={grosor}
           type="button"
-          aria-label={`Grosor ${grosor}`}
-          title={`Grosor ${grosor}px`}
+          aria-label={tr("Grosor {0}", grosor)}
+          title={tr("Grosor {0}px", grosor)}
           onClick={() => onCambiar(grosor)}
           className={`flex h-7 flex-1 items-center justify-center rounded ${valor === grosor ? "bg-tv-hover" : "hover:bg-tv-hover"}`}
         >
@@ -310,7 +316,7 @@ function MenuEstilo({
         ))}
       </div>
       <label className="mt-2 flex items-center gap-2 px-3 text-[12px] text-tv-muted">
-        Opacidad
+        {tr("Opacidad")}
         <input
           type="range"
           min={20}
@@ -328,7 +334,7 @@ function MenuEstilo({
           onCerrar();
         }}
       >
-        Propiedades…
+        {tr("Propiedades…")}
       </OpcionMenu>
       {dibujo.tipo === "text" || dibujo.tipo === "note" || dibujo.tipo === "callout" ? (
         <OpcionMenu
@@ -337,7 +343,7 @@ function MenuEstilo({
             onCerrar();
           }}
         >
-          Editar texto
+          {tr("Editar texto")}
         </OpcionMenu>
       ) : null}
       {(dibujo.tipo === "horizontal" || dibujo.tipo === "horizontal-ray") && dibujo.puntos[0] ? (
@@ -347,7 +353,33 @@ function MenuEstilo({
             onCerrar();
           }}
         >
-          🔔 Añadir alerta en esta línea
+          {tr("🔔 Añadir alerta en esta línea")}
+        </OpcionMenu>
+      ) : null}
+      {LINEAS_CON_ALERTA.has(dibujo.tipo) && dibujo.puntos.length >= 2 ? (
+        <OpcionMenu
+          onClick={() => {
+            crearAlerta({
+              ticker: estado.ticker,
+              precio: 0,
+              condicion: "cruza",
+              avanzada: {
+                temporalidad: estado.temporalidad,
+                condiciones: [
+                  {
+                    tipo: "comparar",
+                    a: { tipo: "precio" },
+                    op: "cruza",
+                    b: { tipo: "linea", puntos: dibujo.puntos.slice(0, 2), logaritmica: estado.escala === "logarithmic" },
+                  },
+                ],
+                dibujo: { clave: claveDibujos(estado.ticker, estado.temporalidad), id: dibujo.id },
+              },
+            });
+            onCerrar();
+          }}
+        >
+          {tr("🔔 Añadir alerta en esta línea")}
         </OpcionMenu>
       ) : null}
       <OpcionMenu
@@ -357,20 +389,20 @@ function MenuEstilo({
           onCerrar();
         }}
       >
-        Copiar
+        {tr("Copiar")}
       </OpcionMenu>
-      <OpcionMenu onClick={() => reordenar("frente")}>Traer al frente</OpcionMenu>
-      <OpcionMenu onClick={() => reordenar("fondo")}>Enviar al fondo</OpcionMenu>
+      <OpcionMenu onClick={() => reordenar("frente")}>{tr("Traer al frente")}</OpcionMenu>
+      <OpcionMenu onClick={() => reordenar("fondo")}>{tr("Enviar al fondo")}</OpcionMenu>
       <OpcionMenu
         onClick={() => {
           actualizarDibujo(dibujo.id, { oculto: true });
           onCerrar();
         }}
       >
-        Ocultar
+        {tr("Ocultar")}
       </OpcionMenu>
       <OpcionMenu onClick={() => actualizarDibujo(dibujo.id, { bloqueado: !dibujo.bloqueado })}>
-        {dibujo.bloqueado ? "Desbloquear" : "Bloquear"}
+        {dibujo.bloqueado ? tr("Desbloquear") : tr("Bloquear")}
       </OpcionMenu>
       <OpcionMenu
         peligro
@@ -380,7 +412,7 @@ function MenuEstilo({
           onCerrar();
         }}
       >
-        Eliminar
+        {tr("Eliminar")}
       </OpcionMenu>
     </>
   );
@@ -475,7 +507,7 @@ export function BarraDibujo({
       onPointerDown={(evento) => evento.stopPropagation()}
     >
       <div className="relative">
-        <BotonBarra nombre="Color" onClick={() => setPaleta((actual) => !actual)} activo={paleta}>
+        <BotonBarra nombre={tr("Color")} onClick={() => setPaleta((actual) => !actual)} activo={paleta}>
           <span className="h-4 w-4 rounded-full border border-black/30" style={{ background: dibujo.estilo.color }} />
         </BotonBarra>
         {paleta ? (
@@ -495,20 +527,20 @@ export function BarraDibujo({
         ) : null}
       </div>
       <BotonBarra
-        nombre={`Grosor ${dibujo.estilo.grosor}px (pulsa para cambiar)`}
+        nombre={tr("Grosor {0}px (pulsa para cambiar)", dibujo.estilo.grosor)}
         onClick={() => cambiarEstilo({ grosor: (dibujo.estilo.grosor % 4) + 1 })}
       >
         <span className="w-5 rounded-full bg-tv-text" style={{ height: dibujo.estilo.grosor }} />
       </BotonBarra>
-      <BotonBarra nombre="Propiedades (doble clic sobre el dibujo)" onClick={() => onPropiedades(dibujo.id)}>
+      <BotonBarra nombre={tr("Propiedades (doble clic sobre el dibujo)")} onClick={() => onPropiedades(dibujo.id)}>
         <IconoEngranaje size={16} />
       </BotonBarra>
       <Divisor />
-      <BotonBarra nombre="Copiar: la copia sigue al ratón; arrástrala con el botón pulsado y suéltala donde quieras" onClick={onCopiar} texto="Copiar">
+      <BotonBarra nombre={tr("Copiar: la copia sigue al ratón; arrástrala con el botón pulsado y suéltala donde quieras")} onClick={onCopiar} texto={tr("Copiar")}>
         <IconoCopiar size={16} />
       </BotonBarra>
       <BotonBarra
-        nombre={dibujo.bloqueado ? "Desbloquear" : "Bloquear (no se podrá mover)"}
+        nombre={dibujo.bloqueado ? tr("Desbloquear") : tr("Bloquear (no se podrá mover)")}
         activo={dibujo.bloqueado}
         onClick={() => actualizarDibujo(dibujo.id, { bloqueado: !dibujo.bloqueado })}
       >
@@ -516,9 +548,9 @@ export function BarraDibujo({
       </BotonBarra>
       <Divisor />
       <BotonBarra
-        nombre="Eliminar (Supr)"
+        nombre={tr("Eliminar (Supr)")}
         peligro
-        texto="Eliminar"
+        texto={tr("Eliminar")}
         onClick={() => {
           eliminarDibujo(dibujo.id);
           onCerrar();

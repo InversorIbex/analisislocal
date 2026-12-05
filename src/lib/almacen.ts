@@ -1,6 +1,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 
+import { tr } from "@/i18n";
+
 /**
  * Almacén de los datos del usuario.
  *
@@ -88,7 +90,7 @@ export async function iniciarAlmacen(): Promise<void> {
   } catch (error) {
     // Si no se puede usar la carpeta, se sigue con localStorage y se avisa.
     enDisco = false;
-    publicar({ error: `No se pueden leer tus datos del disco (${String(error)}). Se usará el almacenamiento interno.` });
+    publicar({ error: tr("No se pueden leer tus datos del disco ({0}). Se usará el almacenamiento interno.", String(error)) });
   }
 }
 
@@ -131,7 +133,7 @@ function setItem(clave: string, valor: string): void {
       if (estado.error) publicar({ error: null });
     } catch {
       publicar({
-        error: "No queda espacio para guardar tus datos. Exporta una copia de seguridad y borra dibujos que no uses.",
+        error: tr("No queda espacio para guardar tus datos. Exporta una copia de seguridad y borra dibujos que no uses."),
       });
     }
     return;
@@ -202,7 +204,7 @@ export async function volcar(): Promise<void> {
   );
   publicar({
     guardando: false,
-    error: fallos.length > 0 ? `No se han podido guardar tus cambios: ${fallos[0]}` : null,
+    error: fallos.length > 0 ? tr("No se han podido guardar tus cambios: {0}", fallos[0]) : null,
   });
   if (fallos.length > 0) temporizador = window.setTimeout(() => void volcar(), 5000);
 }
@@ -239,7 +241,7 @@ export async function exportarCopia(): Promise<string> {
   enlace.download = `${nombre}.json`;
   enlace.click();
   URL.revokeObjectURL(enlace.href);
-  return `${nombre}.json (Descargas)`;
+  return tr("{0}.json (Descargas)", nombre);
 }
 
 /**
@@ -251,10 +253,10 @@ export async function importarCopia(texto: string): Promise<number> {
   try {
     copia = JSON.parse(texto) as CopiaSeguridad;
   } catch {
-    throw new Error("El archivo no es una copia de VistaLocal válida.");
+    throw new Error(tr("El archivo no es una copia de VistaLocal válida."));
   }
   if (copia?.app !== "VistaLocal" || !copia.datos || typeof copia.datos !== "object") {
-    throw new Error("El archivo no es una copia de VistaLocal válida.");
+    throw new Error(tr("El archivo no es una copia de VistaLocal válida."));
   }
   await exportarCopia().catch(() => undefined);
   for (const clave of claves()) if (!(clave in copia.datos)) removeItem(clave);

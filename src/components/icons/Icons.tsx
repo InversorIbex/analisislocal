@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { HerramientaId, TipoGraficoId } from "@/types/chart";
 
+import { tr } from "@/i18n";
+
 function Trazo({ children, size = 18 }: { children: ReactNode; size?: number }) {
   return (
     <svg
@@ -388,6 +390,21 @@ export function IconoHerramienta({ id, size = 18 }: { id: HerramientaId; size?: 
           <path d="M3 14 21 20" />
         </Trazo>
       );
+    case "anchored-vwap":
+      return (
+        <Trazo size={size}>
+          <path d="M5 4v16" />
+          <path d="M5 14c3-1 4-6 7-6s4 4 7 2" />
+          <circle cx="5" cy="14" r="1.6" fill="currentColor" stroke="none" />
+        </Trazo>
+      );
+    case "fixed-volume-profile":
+      return (
+        <Trazo size={size}>
+          <path d="M4 3v18M20 3v18" strokeDasharray="2 2" />
+          <path d="M4 6h6M4 10h11M4 14h8M4 18h4" />
+        </Trazo>
+      );
     case "regression":
       return (
         <Trazo size={size}>
@@ -521,7 +538,7 @@ export function IconoHerramienta({ id, size = 18 }: { id: HerramientaId; size?: 
     case "icon-thumb-down":
       return (
         <Trazo size={size}>
-          <g transform={id === "icon-thumb-down" ? "rotate(180 12 12)" : undefined}>
+          <g transform={id === "icon-thumb-down" ? tr("rotate(180 12 12)") : undefined}>
             <path d="M7 11v9H4v-9Z" />
             <path d="M7 11l4-7c1.5 0 2.5 1 2.2 2.6L12.6 10H19a1.6 1.6 0 0 1 1.6 1.9l-1.3 6.6A2 2 0 0 1 17.3 20H7" />
           </g>

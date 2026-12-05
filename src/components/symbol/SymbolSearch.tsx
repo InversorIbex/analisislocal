@@ -5,6 +5,8 @@ import { IconoBuscar, IconoCerrar } from "@/components/icons/Icons";
 import { LogoSimbolo } from "@/components/symbol/LogoSimbolo";
 import { useBusquedaSimbolos } from "@/lib/market/useBusquedaSimbolos";
 
+import { tr } from "@/i18n";
+
 interface SymbolSearchProps {
   textoInicial: string;
   onCerrar: () => void;
@@ -54,10 +56,10 @@ export function SymbolSearch({ textoInicial, onCerrar, onElegir }: SymbolSearchP
     >
       <div className="flex h-[min(680px,84vh)] w-[min(820px,94vw)] flex-col overflow-hidden rounded-lg border border-tv-border bg-tv-panel shadow-2xl shadow-black/60">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h2 className="text-[18px] font-semibold">Buscar símbolo</h2>
+          <h2 className="text-[18px] font-semibold">{tr("Buscar símbolo")}</h2>
           <button
             type="button"
-            aria-label="Cerrar"
+            aria-label={tr("Cerrar")}
             onClick={onCerrar}
             className="flex h-8 w-8 items-center justify-center rounded text-tv-muted hover:bg-tv-hover hover:text-tv-text"
           >
@@ -87,7 +89,7 @@ export function SymbolSearch({ textoInicial, onCerrar, onElegir }: SymbolSearchP
                 onCerrar();
               }
             }}
-            placeholder="Empresa, índice, ETF, divisa, cripto… (p. ej. IBEX 35, S&P 500, Apple)"
+            placeholder={tr("Empresa, índice, ETF, divisa, cripto… (p. ej. IBEX 35, S&P 500, Apple)")}
             spellCheck={false}
             className="h-11 w-full rounded-md bg-tv-bg pr-3 pl-10 text-[15px] text-tv-text outline-none placeholder:text-tv-muted focus:ring-1 focus:ring-tv-accent"
           />
@@ -95,7 +97,7 @@ export function SymbolSearch({ textoInicial, onCerrar, onElegir }: SymbolSearchP
         <div className="flex items-center gap-1 border-b border-tv-border px-4 py-2">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             <Pestana activa={!tipo} onClick={() => setTipo(undefined)}>
-              Todos
+              {tr("Todos")}
             </Pestana>
             {TIPOS_SIMBOLO.map((item) => (
               <Pestana key={item.id} activa={tipo === item.id} onClick={() => setTipo(item.id)}>
@@ -104,12 +106,12 @@ export function SymbolSearch({ textoInicial, onCerrar, onElegir }: SymbolSearchP
             ))}
           </div>
           <select
-            aria-label="País o región"
+            aria-label={tr("País o región")}
             value={pais ?? ""}
             onChange={(evento) => setPais((evento.target.value || undefined) as Pais | undefined)}
             className="h-8 shrink-0 rounded-md border border-tv-border bg-tv-bg px-2 text-[13px] text-tv-text outline-none focus:ring-1 focus:ring-tv-accent"
           >
-            <option value="">Todos los países</option>
+            <option value="">{tr("Todos los países")}</option>
             {PAISES.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -120,12 +122,12 @@ export function SymbolSearch({ textoInicial, onCerrar, onElegir }: SymbolSearchP
         <ul className="min-h-0 flex-1 overflow-y-auto py-1">
           {!consulta.trim() ? (
             <li className="px-5 pt-1 pb-2 text-[12px] text-tv-muted">
-              Escribe un nombre o un ticker para buscar en todo el mercado, o elige una pestaña para ver la lista.
+              {tr("Escribe un nombre o un ticker para buscar en todo el mercado, o elige una pestaña para ver la lista.")}
             </li>
           ) : null}
-          {buscando ? <li className="px-5 pb-1 text-[12px] text-tv-muted">Buscando…</li> : null}
+          {buscando ? <li className="px-5 pb-1 text-[12px] text-tv-muted">{tr("Buscando…")}</li> : null}
           {resultados.length === 0 ? (
-            <li className="px-5 py-10 text-center text-[14px] text-tv-muted">Sin resultados</li>
+            <li className="px-5 py-10 text-center text-[14px] text-tv-muted">{tr("Sin resultados")}</li>
           ) : (
             resultados.map((simbolo, posicion) => {
               const activo = posicion === indice;
@@ -143,7 +145,7 @@ export function SymbolSearch({ textoInicial, onCerrar, onElegir }: SymbolSearchP
                     <span className="min-w-0 flex-1 truncate text-[14px] text-tv-muted">{simbolo.nombre}</span>
                     <span className="shrink-0 text-right text-[12px] leading-4 text-tv-muted">
                       <span className="block">{SINGULAR[tipoDe(simbolo)]}</span>
-                      <span className="block">{[simbolo.mercado, simbolo.pais].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}</span>
+                      <span className="block">{[simbolo.mercado, simbolo.pais && tr(simbolo.pais)].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}</span>
                     </span>
                   </button>
                 </li>
