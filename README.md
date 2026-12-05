@@ -2,364 +2,389 @@
 
 # 📈 VistaLocal
 
-**Gráficos financieros profesionales que viven en tu ordenador.**
-Tus líneas, figuras e indicadores se guardan en tu PC: abre mañana el gráfico de Apple y estará tal como lo dejaste.
+**Free, open-source trading charts that live on your computer.**
+Your lines, shapes and indicators are saved on your PC: open the Apple chart tomorrow and it will be exactly as you left it.
 
 ![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
-![Sin cuentas](https://img.shields.io/badge/cuentas-ninguna-089981)
-![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue)
+![No accounts](https://img.shields.io/badge/accounts-none-089981)
+![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
+![13 languages](https://img.shields.io/badge/languages-13-ff6fa5)
 
-[Instalación](#-instalación) ·
-[Cómo se usa](#-cómo-se-usa) ·
-[Atajos](#️-atajos-de-teclado) ·
-[Problemas frecuentes](#-problemas-frecuentes)
+**English** · [Español](README.es.md)
+
+🌍 **[Website](https://inversoribex.github.io/web-analisisLocal/)** ·
+⬇️ **[Download](https://github.com/InversorIbex/analisislocal/releases/latest)** ·
+[Install](#-installation) ·
+[How to use](#-how-to-use) ·
+[Shortcuts](#️-keyboard-shortcuts) ·
+[Troubleshooting](#-troubleshooting)
 
 </div>
 
 ---
 
-## ✨ Qué tiene
+## ✨ Features
 
 | | |
 |---|---|
-| 🕯️ **7 tipos de gráfico** | Velas, velas huecas, Heikin Ashi, barras, línea, área y línea base |
-| ⏱️ **10 temporalidades** | De 1 minuto a mensual |
-| ✏️ **Más de 70 herramientas de dibujo** | Tendencias, canales, regresión, horquillas, Fibonacci (retroceso, extensión, abanico, círculos, arcos), caja y abanico de Gann, patrones armónicos, ondas de Elliott, **VWAP anclado**, **perfil de volumen de rango fijo**, pinceles, flechas, formas (rectángulo girado, polilínea, arco, curvas…), globos de texto, iconos, posiciones largas/cortas, medidores… Se puede dibujar también en la zona futura del gráfico |
-| ⭐ **Lista de seguimiento** | A la derecha: tus acciones con precio y variación del día; un clic y abres su gráfico |
-| 📊 **Más de 35 indicadores, configurables** | Medias (SMA, EMA, Hull, DEMA, TEMA, VWMA), Bollinger, Keltner, Donchian, RSI, RSI estocástico, MACD, Estocástico, ADX, Aroon, CCI, MFI, Chaikin MF, OBV, ATR, TTM Squeeze, Ichimoku, Supertrend, SAR, pivotes, VWAP, perfil de volumen… **Tú eliges los valores** y puedes repetir el mismo indicador con valores distintos |
-| 🧭 **Indicadores avanzados** | **Otra temporalidad** (la SMA 200 diaria en un gráfico de 1 hora), **media de un oscilador** (media del RSI), **fuerza relativa** frente al índice (y RS de Mansfield), **patrones de velas** y **divergencias RSI** marcados en el gráfico |
-| 🔎 **Escáner** | Busca en el S&P 500, Nasdaq, Dow Jones, IBEX 35, DAX, CAC 40, FTSE MIB, SMI, FTSE 100, Euro Stoxx 50, cripto o tu lista los valores que cumplen tus condiciones: sobreventa, cruce dorado, máximos de 52 semanas, volumen anómalo, patrones… |
-| 🧪 **Probar estrategias (backtesting)** | Sin programar: «compra cuando…», «vende cuando…», stop y objetivo en % o ATR. Rentabilidad, acierto, caída máxima, curva de capital y operaciones marcadas en el gráfico |
-| 🔔 **Alertas** | De precio, de **indicadores** (RSI, cruces de medias, patrones…) y sobre **líneas de tendencia**. Con alertas activas, al cerrar la ventana VistaLocal sigue vigilando desde la bandeja del sistema |
-| 📅 **Dividendos y splits** | Marcados bajo su vela; se activan en el menú de escala (abajo a la derecha) → «Dividendos y splits» |
-| 🟢 **Precios en directo** | Se actualizan solos (cada 30 s en 1m/5m, 1 min en intradía, 2 min en diario) sin mover tu zoom ni tus dibujos. Se pausa con un clic |
-| 🎨 **Estilo de cada línea** | Color, grosor, trazo y visibilidad de cada línea de cada indicador (bandas de Bollinger, MACD/señal/histograma, Ichimoku…) |
-| 💾 **Todo se guarda solo** | Cada gráfico recuerda sus dibujos y tu zoom; tus indicadores (con valores y colores) te acompañan de un ticker a otro. Al abrir la app vuelves al último gráfico que tenías |
-| 🔁 **Comparar símbolos** | Hasta 3 tickers superpuestos, como línea o velas, en escala porcentual o en su propio eje a la izquierda |
-| 🌐 **13 idiomas** | Español, inglés, portugués, turco, alemán, francés, italiano, japonés, coreano, chino, indonesio, vietnamita e hindi. Botón 🌐 arriba a la derecha |
-| 🌗 **Tema claro y oscuro** | Y fondos pastel si prefieres algo más suave |
-| ↩️ **Deshacer / rehacer** | Hasta 100 pasos |
-| 🔒 **Sin cuentas ni nube** | No hay registro ni servidor propio. Los precios se descargan de Yahoo Finance; si falla, de su segundo servidor, de Binance (cripto) o de Twelve Data, Alpha Vantage, Finnhub o Tiingo con tu clave gratuita (⚙ → Fuentes de datos) |
+| 🕯️ **7 chart types** | Candles, hollow candles, Heikin Ashi, bars, line, area and baseline |
+| ⏱️ **10 timeframes** | From 1 minute to monthly |
+| ✏️ **70+ drawing tools** | Trend lines, channels, regression, pitchforks, Fibonacci (retracement, extension, fan, circles, arcs), Gann box and fan, harmonic patterns, Elliott waves, **anchored VWAP**, **fixed-range volume profile**, brushes, arrows, shapes (rotated rectangle, polyline, arc, curves…), callouts, icons, long/short positions, measuring tools… You can also draw in the future area of the chart |
+| ⭐ **Watchlist** | On the right: your stocks with last price and daily change; one click opens their chart |
+| 📊 **35+ configurable indicators** | Moving averages (SMA, EMA, Hull, DEMA, TEMA, VWMA), Bollinger, Keltner, Donchian, RSI, Stochastic RSI, MACD, Stochastic, ADX, Aroon, CCI, MFI, Chaikin MF, OBV, ATR, TTM Squeeze, Ichimoku, Supertrend, SAR, pivots, VWAP, volume profile, golden/death cross… **You choose the values** and can add the same indicator several times with different values |
+| 🧭 **Advanced indicators** | **Another timeframe** (the daily SMA 200 on a 1-hour chart), **average of an oscillator** (RSI moving average), **relative strength** against the index (and Mansfield RS), **candlestick patterns** and **RSI divergences** marked on the chart |
+| 🔎 **Market scanner** | Search the S&P 500, Nasdaq, Dow Jones, IBEX 35, DAX, CAC 40, FTSE MIB, SMI, FTSE 100, Euro Stoxx 50, crypto or your watchlist for symbols that meet your conditions: oversold, golden cross, 52-week highs, unusual volume, patterns… |
+| 🧪 **No-code backtesting** | "Buy when…", "sell when…", stop and target in % or ATR. Returns, win rate, max drawdown, equity curve and trades marked on the chart. Save your strategies |
+| 🔔 **Alerts** | On price, on **indicators** (RSI, moving-average crosses, patterns…) and on **trend lines**. With active alerts, VistaLocal keeps watching from the system tray when you close the window |
+| 💰 **Dividends** | Charts are dividend-adjusted by default (**ADJ** button to see real prices). Dividends and splits can be marked under their candle |
+| 🟢 **Live prices** | Auto-refresh (every 30 s on 1m/5m, 1 min intraday, 2 min daily) without moving your zoom or drawings. Pause with one click |
+| 🎨 **Per-line styling** | Colour, thickness, stroke and visibility of every line of every indicator (Bollinger bands, MACD/signal/histogram, Ichimoku…) |
+| 💾 **Everything saves itself** | Each chart remembers its drawings and zoom; your indicators follow you from one ticker to another. When you open the app you're back on your last chart |
+| 🔁 **Compare symbols** | Up to 3 tickers overlaid, as a line or candles, on a percentage scale or on their own left axis |
+| 🌐 **13 languages** | English, Spanish, Portuguese, Turkish, German, French, Italian, Japanese, Korean, Chinese, Indonesian, Vietnamese and Hindi. 🌐 button at the top right |
+| 🌗 **Light and dark themes** | Plus pastel backgrounds if you prefer something softer |
+| ↩️ **Undo / redo** | Up to 100 steps |
+| 🔒 **No accounts, no cloud** | No sign-up and no server of our own. Prices come from Yahoo Finance; if it fails, from its second server, Binance (crypto) or Twelve Data, Alpha Vantage, Finnhub or Tiingo with your free key (🔑 Data button) |
 
 ---
 
-## 📥 Instalación
+## 📥 Installation
 
-### Opción 1 · Descargar el instalador (recomendada)
+### Option 1 · Download the installer (recommended)
 
-Sin terminal, sin Node.js y sin nada técnico: se instala como cualquier otro programa.
+No terminal, no Node.js, nothing technical: it installs like any other program.
 
-1. Entra en **[Releases](https://github.com/InversorIbex/analisislocal/releases/latest)**.
-2. En *Assets*, descarga el archivo de tu sistema:
+1. Go to **[Releases](https://github.com/InversorIbex/analisislocal/releases/latest)**.
+2. Under *Assets*, download the file for your system:
 
-   | Sistema | Descarga |
+   | System | Download |
    |---|---|
    | 🪟 **Windows 10 / 11** | `VistaLocal_x.y.z_x64-setup.exe` |
-   | 🍎 **macOS** (Intel y Apple Silicon) | `VistaLocal_x.y.z_universal.dmg` |
-   | 🐧 **Linux** | `.AppImage` (cualquier distribución) · `.deb` (Ubuntu/Debian) · `.rpm` (Fedora) |
+   | 🍎 **macOS** (Intel and Apple Silicon) | `VistaLocal_x.y.z_universal.dmg` |
+   | 🐧 **Linux** | `.AppImage` (any distro) · `.deb` (Ubuntu/Debian) · `.rpm` (Fedora) |
 
-3. Ábrelo y sigue el asistente. VistaLocal aparecerá en el menú Inicio o en Aplicaciones.
+3. Open it and follow the wizard. VistaLocal will appear in the Start menu or in Applications.
 
 <details>
-<summary><b>🪟 Windows dice «Windows protegió su PC»</b></summary>
+<summary><b>🪟 Windows says "Windows protected your PC"</b></summary>
 
-Sale porque la app no tiene firma digital de pago, no porque tenga nada malo. Pulsa **Más información → Ejecutar de todas formas**. Solo pasa la primera vez.
+It appears because the app doesn't have a paid digital signature, not because anything is wrong with it. Click **More info → Run anyway**. It only happens the first time.
 </details>
 
 <details>
-<summary><b>🍎 macOS dice que no se puede abrir porque es de un desarrollador no identificado</b></summary>
+<summary><b>🍎 macOS says it can't be opened because it's from an unidentified developer</b></summary>
 
-Arrastra VistaLocal a *Aplicaciones* y después:
+Drag VistaLocal to *Applications* and then:
 
-- **Clic derecho** sobre la app → **Abrir** → **Abrir**, o
-- **Ajustes del Sistema → Privacidad y seguridad** → baja hasta el aviso de VistaLocal → **Abrir igualmente**.
+- **Right-click** the app → **Open** → **Open**, or
+- **System Settings → Privacy & Security** → scroll down to the VistaLocal notice → **Open Anyway**.
 
-Si macOS dice que la app «está dañada», ejecuta en la Terminal `xattr -cr /Applications/VistaLocal.app` y vuelve a abrirla.
+If macOS says the app "is damaged", run `xattr -cr /Applications/VistaLocal.app` in Terminal and open it again.
 </details>
 
 <details>
-<summary><b>🐧 Linux: el AppImage no arranca</b></summary>
+<summary><b>🐧 Linux: the AppImage doesn't start</b></summary>
 
-Dale permiso de ejecución: `chmod +x VistaLocal_*.AppImage` y ábrelo con doble clic o desde la terminal.
+Make it executable: `chmod +x VistaLocal_*.AppImage` and open it with a double click or from the terminal.
 </details>
 
-### Opción 2 · Usarlo en el navegador desde el código
+### Option 2 · Run it in the browser from the source code
 
-Útil si quieres la última versión del repositorio o modificar la app. Solo necesitas **Node.js**.
+Useful if you want the latest version of the repository or to modify the app. You only need **Node.js**.
 
-1. Instala **[Node.js](https://nodejs.org)** LTS (22 o superior). Para comprobarlo: `node -v`.
-2. Descarga el código: **Code → Download ZIP** (y descomprímelo) o
+1. Install **[Node.js](https://nodejs.org)** LTS (22 or later). To check: `node -v`.
+2. Get the code: **Code → Download ZIP** (and unzip it) or
    ```bash
    git clone https://github.com/InversorIbex/analisislocal.git
    ```
-3. Ábrelo:
+3. Open it:
 
-   | Sistema | Qué hacer |
+   | System | What to do |
    |---|---|
-   | 🪟 Windows | Doble clic en **`iniciar.bat`** |
-   | 🍎 macOS / 🐧 Linux | En una terminal dentro de la carpeta: `./iniciar.sh` |
+   | 🪟 Windows | Double-click **`iniciar.bat`** |
+   | 🍎 macOS / 🐧 Linux | In a terminal inside the folder: `./iniciar.sh` |
 
-La primera vez instala las dependencias (1 o 2 minutos). Después se abre **<http://localhost:1420>** en tu navegador.
+The first time it installs the dependencies (1 or 2 minutes). Then **<http://localhost:1420>** opens in your browser.
 
-> 💡 Deja abierta la ventana de la terminal mientras uses la app. Para salir, ciérrala.
+> 💡 Keep the terminal window open while you use the app. To quit, close it.
 
-### Opción 3 · Compilar la app de escritorio tú mismo
+### Option 3 · Build the desktop app yourself
 
-Para desarrolladores. Además de Node.js necesitas:
+For developers. Besides Node.js you need:
 
 - [Rust](https://www.rust-lang.org/tools/install) (stable)
-- **Windows:** [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) con *Desarrollo para el escritorio con C++* (WebView2 ya viene con Windows 10 y 11)
+- **Windows:** [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with *Desktop development with C++* (WebView2 already ships with Windows 10 and 11)
 - **macOS:** `xcode-select --install`
-- **Linux:** los [requisitos previos de Tauri](https://tauri.app/start/prerequisites/)
+- **Linux:** the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
 
 ```bash
 npm install
-npm run tauri dev     # la app en modo desarrollo
-npm run tauri build   # genera el instalador en src-tauri/target/release/bundle/
+npm run tauri dev     # the app in development mode
+npm run tauri build   # builds the installer in src-tauri/target/release/bundle/
 ```
 
 ---
 
-## 📖 Cómo se usa
+## 📖 How to use
 
-### Cambiar de símbolo
-Empieza a escribir en cualquier parte del gráfico (por ejemplo `MSFT`) y se abre el buscador. También puedes pulsar el ticker arriba a la izquierda.
+### Change symbol
+Start typing anywhere on the chart (for example `MSFT`) and the search opens. You can also click the ticker at the top left.
 
-### Indicadores con tus propios valores
-1. Pulsa **Indicadores** en la barra superior.
-2. Elige uno (por ejemplo *Media móvil simple*). Se abre un **formulario**:
-   - **Parámetros:** longitud (20, 50, 200…), desviaciones, niveles de sobrecompra/sobreventa, fuente (cierre, apertura, HL2…).
-   - **Estilo:** una fila por cada línea del indicador con **casilla de visible, color (40 tonos + personalizado), grosor (1–4 px) y trazo** (continuo, discontinuo, punteado), con vista previa. Por ejemplo, en Bollinger puedes poner la media en naranja gruesa y las bandas en azul punteado, o en el MACD cambiar los colores del histograma.
-3. Pulsa **Añadir**.
+### Language
+Click **🌐** at the top right and choose one of the 13 languages. The first time, the app uses your system language.
 
-¿Quieres cambiarlo después? **Pulsa su nombre en la leyenda** (arriba a la izquierda del gráfico). Al pasar el ratón por encima aparecen 👁 ocultar, ⚙ configuración y × eliminar.
+### Indicators with your own values
+1. Click **Indicators** in the top bar.
+2. Pick one (for example *Simple moving average*). A **form** opens:
+   - **Parameters:** length (20, 50, 200…), deviations, overbought/oversold levels, source (close, open, HL2…).
+   - **Style:** one row per indicator line with **visibility, colour (40 shades + custom), thickness (1–4 px) and stroke** (solid, dashed, dotted), with a preview. For example, in Bollinger you can make the average thick orange and the bands dotted blue, or change the MACD histogram colours.
+3. Click **Add**.
 
-También puedes ir directamente a la línea: al pasar el ratón por encima de una media móvil (o cualquier línea de un indicador) el cursor cambia a flecha; **clic derecho** para cambiar su color, grosor y trazo, abrir la configuración, ocultarla o eliminarla, y **doble clic** para abrir la configuración.
+Want to change it later? **Click its name in the legend** (top left of the chart). On hover you'll see 👁 hide, ⚙ settings and × remove. Indicator panes (RSI, MACD…) also have these buttons at their top right.
 
-Los indicadores son **los mismos para todos los tickers**: si pones una SMA 50 en AAPL, la sigues viendo al pasar a MSFT.
+You can also go straight to the line: hovering over a moving average (or any indicator line) turns the cursor into an arrow; **right-click** to change its colour, thickness and stroke, open the settings, hide or remove it, and **double-click** to open the settings.
 
-### Indicadores avanzados
-En el formulario de cada indicador:
-- **Temporalidad**: calcula el indicador con velas mayores que las del gráfico. Por ejemplo, una SMA 200 en **1D** sobre un gráfico de 1 hora (se dibuja en escalones).
-- **Media de la línea**: en RSI, CCI, MFI, OBV, ATR, Momentum, ROC, %R, CMF y fuerza relativa, pon un periodo mayor que 0 para añadir la media de su línea.
-- **Fuerza relativa / Mansfield**: «Comparar con» vacío usa el índice de su bolsa (IBEX para `.MC`, DAX para `.DE`, S&P 500 para EE. UU.…); escribe otro ticker si quieres.
-- **Patrones de velas** y **Divergencias RSI** son indicadores normales: se añaden desde *Indicadores*.
+Indicators are **the same for every ticker**: if you add an SMA 50 on AAPL, you'll still see it when you switch to MSFT.
 
-### Escáner
-Botón del embudo en la columna derecha. Elige una lista, la temporalidad y las condiciones (todas a la vez) y pulsa **Escanear**. Un clic en un resultado abre su gráfico; ☆ lo añade a tu lista de seguimiento. Sigue trabajando aunque cierres el panel.
+### Advanced indicators
+In each indicator's form:
+- **Timeframe**: calculates the indicator with bigger candles than the chart's. For example, a **1D** SMA 200 on a 1-hour chart (drawn as steps).
+- **Line average**: on RSI, CCI, MFI, OBV, ATR, Momentum, ROC, %R, CMF and relative strength, set a period above 0 to add the average of its line.
+- **Relative strength / Mansfield**: leaving "Compare with" empty uses the index of its exchange (IBEX for `.MC`, DAX for `.DE`, S&P 500 for the US…); type another ticker if you like.
+- **Candlestick patterns**, **RSI divergences** and **Golden/death cross** are regular indicators: add them from *Indicators*.
 
-### Probar una estrategia (backtesting)
-Botón del matraz en la columna derecha. Define cuándo **comprar** (o vender en corto) y, si quieres, cuándo **cerrar**, con stop y objetivo en % o en veces el ATR. Pulsa **Probar**: se simula con todas las velas del gráfico activo. La señal se mira al cierre y la orden entra en la **apertura siguiente**; si en una vela se tocan stop y objetivo, se cuenta el stop. Pulsa una operación para verla en el gráfico.
+### Scanner
+Funnel button in the right column. Choose a list, the timeframe and the conditions (all must be met) and click **Scan**. Clicking a result opens its chart; ☆ adds it to your watchlist. It keeps working even if you close the panel.
 
-> Los resultados pasados no garantizan los futuros: sirve para descartar ideas, no para confirmarlas.
+### Test a strategy (backtesting)
+Flask button in the right column. Define when to **buy** (or sell short) and, optionally, when to **exit**, with stop and target in % or in multiples of the ATR. Click **Test**: it's simulated with all the candles of the active chart. The signal is checked at the close and the order enters at the **next open**; if stop and target are both touched in one candle, the stop counts. Click a trade to see it on the chart. Save your strategies by name to reuse them (or delete them).
 
-### Alertas
-Botón de la campana. Además de las de precio, la pestaña **Indicador / patrón** crea alertas como «RSI(14) cruza al alza 30 en 1D» o «SMA 50 cruza SMA 200». Sobre una línea de tendencia o rayo: **clic derecho → Añadir alerta en esta línea** (si la mueves, la alerta la sigue). Con alertas activas, al cerrar la ventana la app se queda en la **bandeja del sistema** vigilando; para salir del todo: clic derecho en su icono → **Salir**.
+> Past results don't guarantee future ones: use it to discard ideas, not to confirm them.
 
-### Lista de seguimiento
-El panel de la derecha muestra las acciones que sigues con su **último precio, variación y variación %** (se actualiza cada minuto). Un clic abre su gráfico.
-- **+** busca y añade un símbolo; la **⭐** junto al ticker (arriba) añade o quita el que estás viendo.
-- Pasa el ratón por una fila y pulsa **×** para quitarla; **arrástrala** para cambiar el orden.
-- El icono de la columna derecha muestra u oculta el panel.
+### Alerts
+Bell button. Besides price alerts, the **Indicator / pattern** tab creates alerts like "RSI(14) crosses above 30 on 1D" or "SMA 50 crosses SMA 200". On a trend line or ray: **right-click → Add alert on this line** (if you move the line, the alert follows it). With active alerts, closing the window keeps the app in the **system tray** watching; to quit completely: right-click its icon → **Quit**.
 
-> Truco: en los campos numéricos, las flechas <kbd>↑</kbd> <kbd>↓</kbd> suben y bajan el valor, e <kbd>Intro</kbd> guarda.
+### Watchlist
+The right panel shows the stocks you follow with their **last price, change and change %** (updated every minute). One click opens their chart.
+- **+** searches and adds a symbol; the **⭐** next to the ticker (top) adds or removes the one you're viewing.
+- Hover over a row and click **×** to remove it; **drag it** to reorder.
+- The icon in the right column shows or hides the panel.
 
-### Precios en directo
-Mientras la app está abierta, los precios **se actualizan solos**. En la barra inferior verás:
+> Tip: in number fields, the <kbd>↑</kbd> <kbd>↓</kbd> arrows raise and lower the value, and <kbd>Enter</kbd> saves.
 
-> 🟢 **En directo** · actualizado hace 12 s · cada 1 min ⟳ ⏸
+### Live prices
+While the app is open, prices **update automatically**. In the bottom bar you'll see:
 
-| Temporalidad | Se actualiza cada |
+> 🟢 **Live** · updated 12 s ago · every 1 min ⟳ ⏸
+
+| Timeframe | Updates every |
 |---|---|
 | 1m, 5m | 30 s |
 | 15m, 30m, 1H, 2H, 4H | 1 min |
 | 1D | 2 min |
 | 1W, 1M | 5 min |
 
-- La vela en curso se mueve y aparecen velas nuevas **sin que se mueva la pantalla**: se mantienen el zoom, la zona que estabas mirando, la altura de los paneles (RSI, MACD…) y los dibujos. Solo si estás viendo la última vela, el gráfico avanza para enseñarte la nueva (como en cualquier plataforma).
-- ⟳ actualiza al momento y ⏸ pausa o reanuda la actualización (la app recuerda tu elección).
-- Con la ventana minimizada no se hacen peticiones; al volver se pone al día.
-- Yahoo Finance da datos gratuitos que, según el mercado, pueden llevar **unos 15 minutos de retraso**.
+- The current candle moves and new candles appear **without moving the screen**: your zoom, the area you were looking at, the height of the panes (RSI, MACD…) and your drawings stay put. Only if you're looking at the last candle does the chart scroll to show the new one (like any platform).
+- ⟳ refreshes right away and ⏸ pauses or resumes auto-refresh (the app remembers your choice).
+- While the window is minimised no requests are made; it catches up when you come back.
+- Yahoo Finance provides free data which, depending on the market, may be **about 15 minutes delayed**.
 
-### Dibujar
-Elige una herramienta en la barra izquierda (al pasar el ratón por cada icono se despliega su grupo) y haz clic en el gráfico para marcar los puntos.
+### Data sources
+The bottom bar shows where the current chart's data comes from. Click **🔑 Data** (top bar) to add free keys for Twelve Data, Alpha Vantage, Finnhub or Tiingo; they're used if Yahoo fails, or first if you tick *Use it first*. Keys are stored only on your computer and only sent to their provider.
 
-| Grupo | Herramientas |
+### Drawing
+Pick a tool in the left bar (hovering each icon opens its group) and click on the chart to place the points.
+
+| Group | Tools |
 |---|---|
-| Líneas | Tendencia, rayo, línea de información, extendida, ángulo de tendencia, horizontal, rayo horizontal, vertical, cruz · Canales: paralelo, regresión, techo/suelo plano, disjunto · Horquillas: Andrews, Schiff, Schiff modificada |
-| Gann y Fibonacci | Retroceso, extensión, canal, zonas temporales, abanico, círculos y arcos de Fibonacci · Caja y abanico de Gann |
-| Patrones | XABCD y Cypher (con ratios), hombro-cabeza-hombro, ABCD, triángulo, tres impulsos · Elliott: impulso 12345, correctiva ABC, triangular ABCDE, combinación WXY |
-| Previsión y medición | Posición larga y corta · Volumen: VWAP anclado y perfil de volumen de rango fijo (con POC y zona de valor) · Rango de precio, de fechas y de fechas y precio |
-| Formas geométricas | Pinceles: pincel y rotulador (a mano alzada) · Flechas: marcador, flecha, marcas arriba/abajo · Formas: rectángulo, rectángulo girado, trayecto, círculo, elipse, polilínea, triángulo, arco, curva, curva doble |
-| Anotaciones | Texto, nota, globo de texto, etiqueta de precio, bandera |
-| Iconos | Corazón, estrella, visto bueno, aspa, pulgares, fuego, cohete, campana, atención, dinero, diana |
+| Lines | Trend line, ray, info line, extended line, trend angle, horizontal line, horizontal ray, vertical line, cross · Channels: parallel, regression, flat top/bottom, disjoint · Pitchforks: Andrews, Schiff, modified Schiff |
+| Gann and Fibonacci | Fibonacci retracement, extension, channel, time zones, fan, circles and arcs · Gann box and fan |
+| Patterns | XABCD and Cypher (with ratios), head and shoulders, ABCD, triangle, three drives · Elliott: impulse 12345, corrective ABC, triangle ABCDE, double combination WXY |
+| Forecasting and measurement | Long and short position · Volume: anchored VWAP and fixed-range volume profile (with POC and value area) · Price range, date range and date & price range |
+| Geometric shapes | Brushes: brush and highlighter (freehand) · Arrows: marker, arrow, up/down marks · Shapes: rectangle, rotated rectangle, path, circle, ellipse, polyline, triangle, arc, curve, double curve |
+| Annotations | Text, note, callout, price label, flag |
+| Icons | Heart, star, check mark, cross mark, thumbs, fire, rocket, bell, warning, money, target |
 
-- **Pincel y rotulador**: arrastra con el botón pulsado.
-- **Trayecto y polilínea**: un clic por punto; termina con **doble clic**, <kbd>Intro</kbd> o clic derecho. La polilínea se cierra si pulsas sobre su primer punto.
-- Puedes dibujar también en el **hueco de la derecha** (fechas futuras).
+- **Brush and highlighter**: drag with the button held down.
+- **Path and polyline**: one click per point; finish with a **double click**, <kbd>Enter</kbd> or right-click. The polyline closes if you click its first point.
+- You can also draw in the **empty area on the right** (future dates).
 
-### Editar, copiar y mover un dibujo
-- **Haz clic en una línea** y aparece una barra flotante con **color**, **grosor**, **Copiar**, **bloquear** y **Eliminar**.
-- Al pasar el ratón por encima de un dibujo el cursor cambia a flecha (y a mano sobre sus puntos de agarre).
-- Al pulsar **Copiar**, **la copia va pegada al ratón**: pulsa, **arrástrala con el botón pulsado y suéltala** donde quieras (o haz un clic simple). Así colocas líneas paralelas en un momento. <kbd>Esc</kbd> cancela.
-- **<kbd>Ctrl</kbd> + arrastrar** un dibujo crea una copia y la mueve, dejando el original en su sitio.
-- **Arrastra** la línea para moverla, o sus extremos para cambiar su forma.
-- **Clic derecho** sobre un dibujo: paleta completa, grosor, trazo, opacidad, editar texto, copiar, traer al frente / enviar al fondo, ocultar, bloquear y eliminar.
-- La paleta tiene **40 colores** y un selector de **color personalizado** para cualquier otro tono.
+### Edit, copy and move a drawing
+- **Click a line** and a floating bar appears with **colour**, **thickness**, **Copy**, **lock** and **Delete**.
+- Hovering a drawing turns the cursor into an arrow (and into a hand over its handles).
+- When you click **Copy**, **the copy sticks to the mouse**: press, **drag it with the button held and release** where you want (or just click). That's how you place parallel lines in a second. <kbd>Esc</kbd> cancels.
+- **<kbd>Ctrl</kbd> + drag** a drawing to create a copy and move it, leaving the original in place.
+- **Drag** the line to move it, or its ends to reshape it.
+- **Right-click** a drawing: full palette, thickness, stroke, opacity, edit text, copy, bring to front / send to back, hide, lock and delete.
+- The palette has **40 colours** and a **custom colour** picker for any other shade.
 
-### Barra izquierda: abajo del todo
+### Left bar: at the bottom
 
-| Icono | Función |
+| Icon | What it does |
 |---|---|
-| 📏 Medir | Mide precio, porcentaje, velas y tiempo entre dos puntos |
-| 🔍 Ampliar | Arrastra sobre el gráfico para hacer zoom en ese tramo |
-| 🧲 Imán | Pega los puntos al cierre (débil) o a apertura/máximo/mínimo/cierre (fuerte) |
-| ✏️ Mantener herramienta | Sigue dibujando con la misma herramienta sin volver a elegirla |
-| 🔒 Bloquear todos | Evita mover dibujos sin querer |
-| 👁 Ocultar dibujos | Los esconde sin borrarlos |
-| 🗑 Eliminar dibujos | Borra todos los del gráfico actual (<kbd>Ctrl</kbd>+<kbd>Z</kbd> los recupera) |
-| 🗂 Árbol de objetos | Lista de indicadores y dibujos: oculta, bloquea, configura o elimina cada uno |
+| 📏 Measure | Measures price, percentage, candles and time between two points |
+| 🔍 Zoom | Drag over the chart to zoom into that range |
+| 🧲 Magnet | Snaps points to the close (weak) or to open/high/low/close (strong) |
+| ✏️ Keep tool | Keep drawing with the same tool without picking it again |
+| 🔒 Lock all | Prevents moving drawings by accident |
+| 👁 Hide drawings | Hides them without deleting them |
+| 🗑 Remove drawings | Deletes all drawings on the current chart (<kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back) |
+| 🗂 Object tree | List of indicators and drawings: hide, lock, configure or remove each one |
 
 ---
 
-## ⌨️ Atajos de teclado
+## ⌨️ Keyboard shortcuts
 
-| Atajo | Acción |
+| Shortcut | Action |
 |---|---|
-| Escribir letras | Buscar símbolo |
-| <kbd>Alt</kbd>+<kbd>T</kbd> | Línea de tendencia |
-| <kbd>Alt</kbd>+<kbd>H</kbd> | Línea horizontal |
-| <kbd>Alt</kbd>+<kbd>V</kbd> | Línea vertical |
-| <kbd>Alt</kbd>+<kbd>F</kbd> | Retroceso de Fibonacci |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> | Copiar / pegar el dibujo seleccionado (la copia sigue al ratón) |
-| <kbd>Supr</kbd> o <kbd>Retroceso</kbd> | Borrar el dibujo seleccionado |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Deshacer |
-| <kbd>Ctrl</kbd>+<kbd>Y</kbd> o <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>Z</kbd> | Rehacer |
-| <kbd>Esc</kbd> | Cancelar el dibujo o la copia en curso y volver a la cruz |
-| Doble clic en un texto | Editarlo |
-| Doble clic en una línea de indicador | Abrir su configuración |
-| <kbd>Intro</kbd> / doble clic | Terminar un trayecto o una polilínea |
-| <kbd>Ctrl</kbd> + arrastrar un dibujo | Clonarlo |
+| Type letters | Search symbol |
+| <kbd>Alt</kbd>+<kbd>T</kbd> | Trend line |
+| <kbd>Alt</kbd>+<kbd>H</kbd> | Horizontal line |
+| <kbd>Alt</kbd>+<kbd>V</kbd> | Vertical line |
+| <kbd>Alt</kbd>+<kbd>F</kbd> | Fibonacci retracement |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> | Copy / paste the selected drawing (the copy follows the mouse) |
+| <kbd>Del</kbd> or <kbd>Backspace</kbd> | Delete the selected drawing |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
+| <kbd>Ctrl</kbd>+<kbd>Y</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo |
+| <kbd>Esc</kbd> | Cancel the drawing or copy in progress and go back to the crosshair |
+| Double-click a text | Edit it |
+| Double-click an indicator line | Open its settings |
+| <kbd>Enter</kbd> / double-click | Finish a path or polyline |
+| <kbd>Ctrl</kbd> + drag a drawing | Clone it |
 
 ---
 
-## 💾 Dónde se guardan tus datos
+## 💾 Where your data is stored
 
-Todo queda en el almacenamiento local (`localStorage`) del navegador o de la ventana de la app. No se envía a ningún sitio.
+Nothing is sent anywhere: there are no accounts and no VistaLocal server.
 
-| Qué | Clave | Se guarda por |
+- **Installed app:** each setting is a JSON file in **`Documents/VistaLocal/datos`** (on Windows, if your Documents folder is in OneDrive, it will be there). They're written a moment after each change and always before closing. Updating to a new version keeps them.
+- **Browser version:** the browser's local storage (`localStorage`) for `http://localhost:1420`.
+- **Backups:** ⚙ → *Your data and backups…* exports a single file with all your drawings, indicators, lists and settings, which you can import on another computer.
+
+| What | Key | Saved per |
 |---|---|---|
-| Dibujos (puntos, color, grosor, trazo, opacidad, texto, bloqueo, visibilidad) | `vistalocal.dibujos.v1` | símbolo + temporalidad (`AAPL\|1D`) |
-| Indicadores (parámetros, fuente, color/grosor/trazo de cada línea, visibilidad) | `vistalocal.indicadores.v2` | — (los mismos para todos los símbolos) |
-| Lista de seguimiento y si el panel está abierto | `vistalocal.seguimiento.v1` · `vistalocal.seguimiento.abierto` | — |
-| Zoom y posición del gráfico | `vistalocal.vistas.v1` | símbolo + temporalidad |
-| Último gráfico abierto (símbolo, temporalidad, tipo, escala, cuadrícula, comparaciones) | `vistalocal.sesion.v1` | — |
-| Indicadores favoritos | `vistalocal.indicadores.favoritos` | — |
-| Actualización automática activada | `vistalocal.autoactualizar` | — |
+| Drawings (points, colour, thickness, stroke, opacity, text, lock, visibility) | `vistalocal.dibujos.v1` | symbol + timeframe (`AAPL\|1D`) |
+| Indicators (parameters, source, colour/thickness/stroke of each line, visibility) | `vistalocal.indicadores.v2` | — (the same for every symbol) |
+| Watchlist and whether the panel is open | `vistalocal.seguimiento.v1` · `vistalocal.seguimiento.abierto` | — |
+| Chart zoom and position | `vistalocal.vistas.v1` | symbol + timeframe |
+| Last open chart (symbol, timeframe, type, scale, grid, comparisons) | `vistalocal.sesion.v1` | — |
+| Language | `vistalocal.idioma` | — |
+| Data provider keys | `vistalocal.proveedores.v1` | — |
 
-**En la app instalada** los datos viven en la carpeta de la app (`com.vistalocal.app`). En Windows: `%LOCALAPPDATA%\com.vistalocal.app`. Se conservan al actualizar a una versión nueva.
-
-> ⚠️ **Ten en cuenta:**
-> - La app instalada y la versión de navegador **no comparten datos**: cada una tiene su propio almacenamiento.
-> - En la versión de navegador, si **borras los datos de navegación** de `localhost` se borran también tus dibujos. Usa siempre el mismo navegador y la misma dirección (`http://localhost:1420`).
+> ⚠️ **Keep in mind:**
+> - The installed app and the browser version **don't share data**.
+> - In the browser version, if you **clear your browsing data** for `localhost` your drawings are deleted too. Always use the same browser and address (`http://localhost:1420`).
 
 ---
 
-## 🧰 Problemas frecuentes
+## 🧰 Troubleshooting
 
 <details>
-<summary><b>Versión de navegador: «node» no se reconoce como un comando</b></summary>
+<summary><b>Browser version: "node" is not recognized as a command</b></summary>
 
-Node.js no está instalado o la terminal se abrió antes de instalarlo. Instálalo desde <https://nodejs.org>, **cierra y vuelve a abrir** la terminal y prueba otra vez.
+Node.js isn't installed, or the terminal was opened before installing it. Install it from <https://nodejs.org>, **close and reopen** the terminal and try again.
 </details>
 
 <details>
-<summary><b>Versión de navegador: «Port 1420 is already in use»</b></summary>
+<summary><b>Browser version: "Port 1420 is already in use"</b></summary>
 
-Ya hay otra copia de VistaLocal abierta. Cierra la otra ventana de terminal o abre directamente <http://localhost:1420>.
+Another copy of VistaLocal is already running. Close the other terminal window or open <http://localhost:1420> directly.
 </details>
 
 <details>
-<summary><b>No cargan los precios / sale un error en rojo</b></summary>
+<summary><b>Prices don't load / a red error appears</b></summary>
 
-- Comprueba tu conexión a Internet.
-- Yahoo Finance a veces limita las peticiones: espera un minuto y cambia de temporalidad.
-- Los gráficos de 1 minuto solo tienen los últimos 5 días, y los de 5 minutos el último mes (límite de Yahoo).
+- Check your Internet connection.
+- Yahoo Finance sometimes rate-limits requests: wait a minute and switch timeframe.
+- Add a free key for another provider (🔑 Data) so VistaLocal can fall back to it.
+- 1-minute charts only have the last 5 days, and 5-minute charts the last month (Yahoo limit).
 </details>
 
 <details>
-<summary><b>He perdido mis dibujos</b></summary>
+<summary><b>I lost my drawings</b></summary>
 
-¿Has pasado de la versión de navegador a la app instalada (o al revés), cambiado de navegador o borrado los datos de navegación? Cada una guarda sus propios dibujos. Recuerda también que los dibujos se guardan **por temporalidad**: una línea hecha en diario no aparece en 1H.
+Did you switch from the browser version to the installed app (or the other way round), change browser or clear your browsing data? Each one keeps its own drawings. Also remember drawings are saved **per timeframe**: a line drawn on daily doesn't appear on 1H.
 </details>
 
 ---
 
-## 🗂️ Estructura del proyecto
+## 🗂️ Project structure
 
 ```text
 analisislocal/
-├── iniciar.bat / iniciar.sh   Lanzadores de un clic
+├── iniciar.bat / iniciar.sh   One-click launchers
+├── notas/                     Release notes (one file per version, all languages)
+├── scripts/                   Helpers (e.g. i18n-revisar.cjs: missing translations)
 ├── src/
 │   ├── components/
-│   │   ├── chart/             Gráfico y gestión del ratón sobre los dibujos
-│   │   ├── drawings/          Menú contextual y barra flotante de dibujos
-│   │   ├── indicators/        Lista de indicadores y formulario de parámetros
-│   │   ├── layout/            Barras superior, izquierda e inferior; árbol de objetos
-│   │   └── ui/                Piezas comunes (paleta de colores)
-│   ├── data/                  Catálogos: indicadores, herramientas, símbolos
+│   │   ├── chart/             Chart and mouse handling for drawings
+│   │   ├── drawings/          Drawing context menu and floating bar
+│   │   ├── escaner/           Market scanner
+│   │   ├── estrategia/        Backtesting panel
+│   │   ├── indicators/        Indicator list and parameter form
+│   │   ├── layout/            Top, left and bottom bars; object tree
+│   │   └── ui/                Shared pieces (colour palette, condition editor)
+│   ├── data/                  Catalogues: indicators, tools, symbols, index lists
+│   ├── i18n/                  Languages: tr() and locales/<lang>.json
 │   ├── lib/
-│   │   ├── chart/             Cálculo y pintado de indicadores, temas, series
-│   │   ├── drawings/          Geometría, pintado en canvas y guardado local
-│   │   └── market/            Descarga de datos de Yahoo Finance (Rust o proxy)
-│   ├── state/                 Estado del gráfico (deshacer/rehacer, tema…)
+│   │   ├── chart/             Indicator maths and painting, themes, series
+│   │   ├── drawings/          Geometry, canvas painting and local saving
+│   │   └── market/            Market data (Yahoo, Binance and key-based providers)
+│   ├── state/                 Chart state (undo/redo, theme, alerts…)
 │   └── types/
-├── src-tauri/                 App de escritorio (Rust + Tauri 2) y descarga de precios
-└── .github/workflows/         Compilación automática de los instaladores
+├── src-tauri/                 Desktop app (Rust + Tauri 2) and price downloads
+└── .github/workflows/         Automatic installer builds
 ```
 
 ### Scripts
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `npm run dev` | Servidor de desarrollo en <http://localhost:1420> |
-| `npm run build` | Comprueba tipos y genera `dist/` |
-| `npm run preview` | Sirve la versión compilada (con el mismo proxy de datos) |
-| `npm run tauri dev` | App de escritorio en modo desarrollo |
-| `npm run tauri build` | Genera el instalador de tu sistema en `src-tauri/target/release/bundle/` |
+| `npm run dev` | Dev server at <http://localhost:1420> |
+| `npm run build` | Type-checks and builds `dist/` |
+| `npm run preview` | Serves the built version (with the same data proxy) |
+| `npm run tauri dev` | Desktop app in development mode |
+| `npm run tauri build` | Builds the installer for your system in `src-tauri/target/release/bundle/` |
+| `node scripts/i18n-revisar.cjs` | Shows how many texts each language has translated |
 
-### Publicar una versión nueva
+### Translations
 
-Los instaladores de Windows, macOS y Linux se compilan solos en GitHub Actions (`.github/workflows/release.yml`):
+The code is written in Spanish: visible texts go inside `tr("…")` and each `src/i18n/locales/<lang>.json` maps *Spanish text → translation* (`{0}`, `{1}` are placeholders). If a translation is missing, the Spanish text is shown. Native speakers are very welcome to improve them with a pull request. 💗
 
-1. Sube el número de versión en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml`.
-2. Crea y sube la etiqueta:
+### Releasing a new version
+
+Windows, macOS and Linux installers are built automatically by GitHub Actions (`.github/workflows/release.yml`):
+
+1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Write the release notes in `notas/vX.Y.Z.md` (one collapsible section per language).
+3. Create and push the tag:
    ```bash
-   git tag v0.3.0
-   git push origin v0.3.0
+   git tag v0.6.0
+   git push origin v0.6.0
    ```
-3. En unos 15 minutos aparece un **borrador** en *Releases* con los instaladores. Revísalo y pulsa **Publish release**.
+4. In about 15 minutes the release is **published** with the installers and the notes.
 
-### Cómo llegan los precios
+### How prices arrive
 
-| Modo | Camino |
+| Mode | Path |
 |---|---|
-| App instalada / `tauri dev` | La app pide los datos a Yahoo desde Rust (`src-tauri/src/lib.rs`, comando `yahoo`) |
-| Navegador (`npm run dev`) | Proxy del servidor de Vite (`/api/mercado`, `/api/buscar`), porque Yahoo no admite llamadas directas desde una web (CORS) |
+| Installed app / `tauri dev` | The app requests data from Rust (`src-tauri/src/lib.rs`, `yahoo` command), only to an allowed list of providers |
+| Browser (`npm run dev`) | Vite dev-server proxy (`/api/mercado`, `/api/buscar`…), because those services don't accept direct calls from a web page (CORS) |
 
 ---
 
-## ⚖️ Licencia y avisos
+## ⚖️ License and notices
 
-VistaLocal es **software libre** con licencia **[GNU GPL v3.0 o posterior](LICENSE)**: puedes usarlo, estudiarlo, modificarlo y compartirlo gratis. Si distribuyes una versión modificada, debe seguir siendo libre y con el código publicado bajo la misma licencia.
+VistaLocal is **free software** under the **[GNU GPL v3.0 or later](LICENSE)**: you can use, study, modify and share it for free. If you distribute a modified version, it must remain free, with its source code published under the same license.
 
-VistaLocal es una herramienta personal de análisis técnico. **No es asesoramiento financiero.** Los datos provienen de Yahoo Finance (y de los proveedores que configures), pueden llegar con retraso o contener errores, y su uso está sujeto a las condiciones de cada proveedor.
+VistaLocal is a personal technical analysis tool. **It is not financial advice.** Data comes from Yahoo Finance (and the providers you configure), may be delayed or contain errors, and its use is subject to each provider's terms.
 
 <div align="center">
 
-Hecho con ☕ y muchas velas japonesas.
+Made with ☕ and lots of candlesticks.
 
 </div>
