@@ -36,6 +36,13 @@ export interface OpcionesDibujo {
   tamTexto?: number;
   /** Niveles de Fibonacci y similares. */
   niveles?: NivelDibujo[];
+  /** Punta de flecha (del color de la línea) en el primer / segundo extremo. */
+  flechaInicio?: boolean;
+  flechaFin?: boolean;
+  /** Tamaño de los iconos (px). */
+  tamIcono?: number;
+  /** Pintar el icono con el color del dibujo en vez de con los colores del emoji. */
+  iconoColor?: boolean;
 }
 
 export interface Dibujo extends OpcionesDibujo {

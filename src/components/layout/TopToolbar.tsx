@@ -1,6 +1,6 @@
 import { abrirFuentesDatos } from "@/components/layout/FuentesDatos";
 import { SelectorIdioma } from "@/i18n/SelectorIdioma";
-import { fijarAjusteDividendos, fijarVerEventos, useAjusteDividendos, useVerEventos } from "@/state/preferencias";
+import { fijarAjusteDividendos, fijarVerEventos, fijarVerFrase, useAjusteDividendos, useVerEventos, useVerFrase } from "@/state/preferencias";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndicatorDialog } from "@/components/indicators/IndicatorDialog";
 import {
@@ -54,6 +54,7 @@ const botonActivo = "bg-tv-hover font-medium text-tv-text";
 
 export function TopToolbar() {
   const verEventos = useVerEventos();
+  const verFrase = useVerFrase();
   const ajusteDividendos = useAjusteDividendos();
   const sesion = useChartSession();
   const { estado, busqueda } = sesion;
@@ -448,6 +449,15 @@ export function TopToolbar() {
                   className="accent-tv-accent"
                 />
                 {tr("Ajustar por dividendos")}
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-tv-hover" title={tr("Una frase de un gran inversor cada día, sobre el volumen.")}>
+                <input
+                  type="checkbox"
+                  checked={verFrase}
+                  onChange={(evento) => fijarVerFrase(evento.target.checked)}
+                  className="accent-tv-accent"
+                />
+                {tr("Frase del día")}
               </label>
               <button
                 type="button"

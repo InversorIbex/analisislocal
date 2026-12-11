@@ -23,6 +23,8 @@ const textos = new Set();
 // Los países se traducen al mostrarlos: tr(simbolo.pais).
 const pais = fs.readFileSync(path.join(SRC, "data", "symbols.ts"), "utf8").match(/export type Pais =([\s\S]*?);/)[1];
 for (const m of pais.matchAll(/"([^"]+)"/g)) textos.add(m[1]);
+// Los autores de la frase del día también se traducen al mostrarlos: tr(autor).
+for (const [, autor] of JSON.parse(fs.readFileSync(path.join(SRC, "i18n", "frases", "es.json"), "utf8"))) textos.add(autor);
 const carpeta = path.join(SRC, "i18n", "locales");
 for (const archivo of fs.readdirSync(carpeta)) {
   const dic = JSON.parse(fs.readFileSync(path.join(carpeta, archivo), "utf8"));

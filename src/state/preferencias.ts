@@ -53,3 +53,28 @@ export function fijarAjusteDividendos(valor: boolean) {
   almacen.setItem(CLAVE_AJUSTE_V2, valor ? "1" : "0");
   for (const aviso of oyentesAjuste) aviso();
 }
+
+// ── Frase del día ───────────────────────────────────────────────────────
+
+/** Activada por defecto; se quita en «Configuración del gráfico». */
+const CLAVE_FRASE = "vistalocal.frase.visible";
+let verFrase = almacen.getItem(CLAVE_FRASE) !== "0";
+const oyentesFrase = new Set<() => void>();
+
+/** Mostrar la frase del día sobre el volumen. */
+export function useVerFrase(): boolean {
+  return useSyncExternalStore(
+    (aviso) => {
+      oyentesFrase.add(aviso);
+      return () => oyentesFrase.delete(aviso);
+    },
+    () => verFrase,
+    () => verFrase,
+  );
+}
+
+export function fijarVerFrase(valor: boolean) {
+  verFrase = valor;
+  almacen.setItem(CLAVE_FRASE, valor ? "1" : "0");
+  for (const aviso of oyentesFrase) aviso();
+}

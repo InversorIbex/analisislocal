@@ -43,6 +43,8 @@ import {
   ajustarAVelas,
   lineaVwapAnclado,
   perfilRangoFijo,
+  cajaIcono,
+  TAM_ICONO,
 } from "@/lib/drawings/geometry";
 
 import { LOCALE, tr } from "@/i18n";
@@ -100,6 +102,49 @@ function extremosExtendidos(dibujo: Dibujo, a: XY, b: XY, ancho: number, alto: n
   const inicio = dibujo.extenderIzquierda ? extremoRayo(q, p, ancho, alto) : p;
   const fin = dibujo.extenderDerecha ? extremoRayo(p, q, ancho, alto) : q;
   return [inicio, fin];
+}
+
+/** Como `extremosExtendidos`, pero el primero es siempre el lado del punto A (para las flechas). */
+function extremosEnOrden(dibujo: Dibujo, a: XY, b: XY, ancho: number, alto: number): [XY, XY] {
+  const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
+  return a.x <= b.x ? [inicio, fin] : [fin, inicio];
+}
+
+/** Traza la línea `desde → hasta` con puntas de flecha rellenas, del color de la línea, si se pidieron. */
+function lineaConFlechas(ctx: CanvasRenderingContext2D, dibujo: Dibujo, desde: XY, hasta: XY): void {
+  const largo = Math.hypot(hasta.x - desde.x, hasta.y - desde.y);
+  const punta = 8 + ctx.lineWidth * 3;
+  const inicio = !!dibujo.flechaInicio && largo > punta * 1.5;
+  const fin = !!dibujo.flechaFin && largo > punta * 1.5;
+  if (!inicio && !fin) {
+    trazo(ctx, desde, hasta);
+    return;
+  }
+  // La línea se acorta un poco para que no asome por la punta.
+  const ux = (hasta.x - desde.x) / largo;
+  const uy = (hasta.y - desde.y) / largo;
+  const recorte = punta * 0.6;
+  trazo(
+    ctx,
+    inicio ? { x: desde.x + ux * recorte, y: desde.y + uy * recorte } : desde,
+    fin ? { x: hasta.x - ux * recorte, y: hasta.y - uy * recorte } : hasta,
+  );
+  if (fin) puntaFlecha(ctx, desde, hasta, punta);
+  if (inicio) puntaFlecha(ctx, hasta, desde, punta);
+}
+
+function puntaFlecha(ctx: CanvasRenderingContext2D, desde: XY, punta: XY, largo: number): void {
+  const angulo = Math.atan2(punta.y - desde.y, punta.x - desde.x);
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath();
+  ctx.moveTo(punta.x, punta.y);
+  ctx.lineTo(punta.x - largo * Math.cos(angulo - 0.42), punta.y - largo * Math.sin(angulo - 0.42));
+  ctx.lineTo(punta.x - largo * Math.cos(angulo + 0.42), punta.y - largo * Math.sin(angulo + 0.42));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Etiquetas de precio en los extremos y globo de estadísticas, si se pidieron en «Propiedades». */
@@ -309,11 +354,8 @@ function pintarForma(ctx: CanvasRenderingContext2D, dibujo: Dibujo, entorno: Ent
       marca(ctx, a, dibujo.estilo.color);
       return;
     }
-    if (dibujo.tipo === "ray") trazo(ctx, a, extremoRayo(a, b, ancho, alto));
-    else {
-      const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
-      trazo(ctx, inicio, fin);
-    }
+    if (dibujo.tipo === "ray") lineaConFlechas(ctx, dibujo, a, extremoRayo(a, b, ancho, alto));
+    else lineaConFlechas(ctx, dibujo, ...extremosEnOrden(dibujo, a, b, ancho, alto));
     extrasLinea(ctx, dibujo, a, b, barras);
     return;
   }
@@ -409,14 +451,13 @@ function pintarNuevo(
   const puntos = dibujo.puntos;
   if (dibujo.tipo === "extended") {
     if (!b) marca(ctx, a, dibujo.estilo.color);
-    else trazo(ctx, extremoRayo(b, a, ancho, alto), extremoRayo(a, b, ancho, alto));
+    else lineaConFlechas(ctx, dibujo, extremoRayo(b, a, ancho, alto), extremoRayo(a, b, ancho, alto));
     return true;
   }
   if (dibujo.tipo === "info-line") {
     if (!b || !puntos[0] || !puntos[1]) marca(ctx, a, dibujo.estilo.color);
     else {
-      const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
-      trazo(ctx, inicio, fin);
+      lineaConFlechas(ctx, dibujo, ...extremosEnOrden(dibujo, a, b, ancho, alto));
       globo(ctx, textoMedida(puntos[0], puntos[1], barras), (a.x + b.x) / 2, (a.y + b.y) / 2, dibujo.estilo.color);
       if (dibujo.mostrarPrecios) extrasLinea(ctx, { ...dibujo, mostrarInfo: false }, a, b, barras);
     }
@@ -1096,12 +1137,20 @@ function pintarAvanzado(
   const color = dibujo.estilo.color;
   const glifo = GLIFOS_ICONO[dibujo.tipo];
   if (glifo) {
+    const caja = cajaIcono(dibujo, a);
+    const tam = dibujo.tamIcono ?? TAM_ICONO;
     ctx.save();
     ctx.setLineDash([]);
-    ctx.font = "26px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(glifo, a.x, a.y - 12);
+    if (dibujo.iconoColor) {
+      const imagen = iconoTintado(glifo, color, tam);
+      const lado = imagen.width / imagen.escala;
+      ctx.drawImage(imagen.lienzo, caja.x - lado / 2, caja.y - lado / 2, lado, lado);
+    } else {
+      ctx.font = fuenteEmoji(tam);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(glifo, caja.x, caja.y);
+    }
     ctx.restore();
     return true;
   }
@@ -1165,8 +1214,7 @@ function pintarAvanzado(
     return true;
   }
   if (dibujo.tipo === "trend-angle") {
-    const [inicio, fin] = extremosExtendidos(dibujo, a, b, ancho, alto);
-    trazo(ctx, inicio, fin);
+    lineaConFlechas(ctx, dibujo, ...extremosEnOrden(dibujo, a, b, ancho, alto));
     const angulo = Math.atan2(a.y - b.y, b.x - a.x);
     const radio = Math.min(40, Math.max(18, Math.hypot(b.x - a.x, b.y - a.y) / 3));
     ctx.save();
@@ -1410,4 +1458,55 @@ function flechaGruesa(ctx: CanvasRenderingContext2D, a: XY, b: XY, grosor: numbe
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+}
+
+// ── Iconos con el color del dibujo ───────────────────────────────────────
+
+function fuenteEmoji(tam: number): string {
+  return `${tam}px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif`;
+}
+
+interface IconoPintado {
+  lienzo: HTMLCanvasElement;
+  width: number;
+  escala: number;
+}
+
+const cacheIconos = new Map<string, IconoPintado>();
+
+/**
+ * El emoji pintado con un color: se pasa a gris (para conservar el relieve),
+ * se mezcla con el color en modo «superponer» y se recorta con la silueta
+ * del emoji. Se guarda en caché por glifo, color y tamaño.
+ */
+function iconoTintado(glifo: string, color: string, tam: number): IconoPintado {
+  const escala = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const clave = `${glifo}|${color}|${tam}|${escala}`;
+  const guardado = cacheIconos.get(clave);
+  if (guardado) return guardado;
+  const lado = Math.ceil(tam * 1.4 * escala);
+  const lienzo = document.createElement("canvas");
+  lienzo.width = lado;
+  lienzo.height = lado;
+  const c = lienzo.getContext("2d");
+  const resultado = { lienzo, width: lado, escala };
+  if (!c) return resultado;
+  const emoji = (filtro: string) => {
+    c.filter = filtro;
+    c.font = fuenteEmoji(tam * escala);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(glifo, lado / 2, lado / 2);
+    c.filter = "none";
+  };
+  emoji("grayscale(1) contrast(0.75) brightness(1.3)");
+  c.globalCompositeOperation = "overlay";
+  c.fillStyle = color;
+  c.fillRect(0, 0, lado, lado);
+  c.globalCompositeOperation = "destination-in";
+  emoji("none");
+  c.globalCompositeOperation = "source-over";
+  if (cacheIconos.size > 200) cacheIconos.clear();
+  cacheIconos.set(clave, resultado);
+  return resultado;
 }

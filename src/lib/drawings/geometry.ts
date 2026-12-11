@@ -176,6 +176,19 @@ export function esIcono(id: HerramientaId): boolean {
   return id in GLIFOS_ICONO;
 }
 
+/** Tamaño por defecto de los iconos y tamaños que se pueden elegir (px). */
+export const TAM_ICONO = 26;
+export const TAMANOS_ICONO = [14, 18, 22, 26, 32, 40, 48, 64, 80, 96];
+
+/** Centro y radio de un icono colocado en `a` (el emoji se pinta algo por encima del punto). */
+export function cajaIcono(dibujo: Pick<Dibujo, "tamIcono">, a: XY): { x: number; y: number; radio: number } {
+  const tam = dibujo.tamIcono ?? TAM_ICONO;
+  return { x: a.x, y: a.y - tam * 0.46, radio: Math.max(10, tam * 0.62) };
+}
+
+/** Líneas que pueden llevar punta de flecha en sus extremos. */
+export const CON_FLECHAS = new Set<HerramientaId>(["trendline", "ray", "info-line", "trend-angle", "extended"]);
+
 export function puntosNecesarios(tipo: HerramientaId): number {
   const patron = PATRONES[tipo];
   if (patron) return patron.puntos;
@@ -421,7 +434,10 @@ function tocaCuerpo(
 ): boolean {
   const [a, b, c] = puntos;
   if (!a) return false;
-  if (esIcono(dibujo.tipo)) return Math.hypot(x - a.x, y - (a.y - 12)) <= 16;
+  if (esIcono(dibujo.tipo)) {
+    const caja = cajaIcono(dibujo, a);
+    return Math.hypot(x - caja.x, y - caja.y) <= caja.radio;
+  }
   switch (dibujo.tipo) {
     case "horizontal":
       return Math.abs(y - a.y) <= UMBRAL && x >= 0 && x <= ancho;

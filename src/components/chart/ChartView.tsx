@@ -20,6 +20,7 @@ import {
 } from "lightweight-charts";
 import { ControlEscala } from "@/components/chart/ControlEscala";
 import { ControlesPaneles } from "@/components/chart/ControlesPaneles";
+import { FraseDelDia } from "@/components/chart/FraseDelDia";
 import { useDibujos, type IndicadorBajo } from "@/components/chart/useDibujos";
 import { BarraDibujo, EditorAnotacion, MenuDibujo } from "@/components/drawings/MenuDibujo";
 import { PropiedadesDibujo } from "@/components/drawings/PropiedadesDibujo";
@@ -819,6 +820,7 @@ export function ChartView() {
         seriesRef={indicadoresSerieRef}
         version={versionPaneles}
       />
+      {esActivo ? <FraseDelDia graficoRef={graficoRef} contenedorRef={contenedorRef} version={versionPaneles} /> : null}
       {esActivo ? <BarraFavoritas /> : null}
       {repeticion.activa && repeticion.eligiendo ? (
         <SelectorInicioRepeticion graficoRef={graficoRef} velas={mercadoCompleto?.velas ?? []} />

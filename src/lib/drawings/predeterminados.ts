@@ -32,6 +32,10 @@ const OPCIONES: (keyof OpcionesDibujo)[] = [
   "relleno",
   "tamTexto",
   "niveles",
+  "flechaInicio",
+  "flechaFin",
+  "tamIcono",
+  "iconoColor",
 ];
 
 export function guardarPredeterminado(dibujo: Dibujo): void {

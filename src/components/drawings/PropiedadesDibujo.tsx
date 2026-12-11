@@ -3,7 +3,7 @@ import { IconoCerrar } from "@/components/icons/Icons";
 import { PaletaColores } from "@/components/ui/PaletaColores";
 import { nombreHerramienta } from "@/data/tools";
 import { formatoFecha } from "@/lib/chart/format";
-import { nivelesEditables, PATRONES, tieneNiveles } from "@/lib/drawings/geometry";
+import { CON_FLECHAS, esIcono, nivelesEditables, PATRONES, TAM_ICONO, TAMANOS_ICONO, tieneNiveles } from "@/lib/drawings/geometry";
 import { borrarPredeterminado, guardarPredeterminado, predeterminado } from "@/lib/drawings/predeterminados";
 import { useChartSession } from "@/state/chartSession";
 import type { HerramientaId } from "@/types/chart";
@@ -119,10 +119,35 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
         <div className="min-h-[220px] flex-1 overflow-y-auto px-5 py-4 text-[13px]">
           {pestana === "estilo" ? (
             <div className="flex flex-col gap-3">
-              <Fila etiqueta={tr("Color")}>
-                <SelectorColor valor={borrador.estilo.color} onCambiar={(color) => cambiarEstilo({ color })} />
-              </Fila>
-              {PATRONES[tipo] || !CON_TEXTO.has(tipo) || tipo === "callout" ? (
+              {esIcono(tipo) ? (
+                <>
+                  <Casilla
+                    etiqueta={tr("Colores originales del emoji")}
+                    valor={!borrador.iconoColor}
+                    onCambiar={(v) => cambiar({ iconoColor: !v })}
+                  />
+                  <Fila etiqueta={tr("Color")}>
+                    <SelectorColor
+                      valor={borrador.estilo.color}
+                      onCambiar={(color) => cambiar({ iconoColor: true, estilo: { ...borrador.estilo, color } })}
+                    />
+                  </Fila>
+                  <Fila etiqueta={tr("Tamaño")}>
+                    <select value={borrador.tamIcono ?? TAM_ICONO} onChange={(e) => cambiar({ tamIcono: Number(e.target.value) })} className={claseSelect}>
+                      {TAMANOS_ICONO.map((t) => (
+                        <option key={t} value={t}>
+                          {t} px
+                        </option>
+                      ))}
+                    </select>
+                  </Fila>
+                </>
+              ) : (
+                <Fila etiqueta={tr("Color")}>
+                  <SelectorColor valor={borrador.estilo.color} onCambiar={(color) => cambiarEstilo({ color })} />
+                </Fila>
+              )}
+              {!esIcono(tipo) && (PATRONES[tipo] || !CON_TEXTO.has(tipo) || tipo === "callout") ? (
                 <>
                   <Fila etiqueta={tr("Grosor")}>
                     <select value={borrador.estilo.grosor} onChange={(e) => cambiarEstilo({ grosor: Number(e.target.value) })} className={claseSelect}>
@@ -205,6 +230,12 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                     valor={tipo.startsWith("fib-") ? borrador.extenderDerecha !== false : !!borrador.extenderDerecha}
                     onCambiar={(v) => cambiar({ extenderDerecha: v })}
                   />
+                </>
+              ) : null}
+              {CON_FLECHAS.has(tipo) ? (
+                <>
+                  <Casilla etiqueta={tr("Flecha en el inicio")} valor={!!borrador.flechaInicio} onCambiar={(v) => cambiar({ flechaInicio: v })} />
+                  <Casilla etiqueta={tr("Flecha en el final")} valor={!!borrador.flechaFin} onCambiar={(v) => cambiar({ flechaFin: v })} />
                 </>
               ) : null}
               {LINEALES.has(tipo) || tipo === "rectangle" ? (

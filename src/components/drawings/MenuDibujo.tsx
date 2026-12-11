@@ -3,7 +3,7 @@ import { IconoCandado, IconoCheck, IconoCopiar, IconoEngranaje, IconoPapelera } 
 import { estiloLinea, LINEAS, nombreIndicador, resumenIndicador } from "@/data/indicators";
 import { esOscilador } from "@/lib/chart/pintarIndicadores";
 import { formatoPrecio } from "@/lib/chart/format";
-import { crearDibujo } from "@/lib/drawings/geometry";
+import { CON_FLECHAS, crearDibujo, esIcono, TAM_ICONO, TAMANOS_ICONO } from "@/lib/drawings/geometry";
 import { claveDibujos } from "@/lib/drawings/storage";
 import { crearAlerta } from "@/state/alertas";
 import { alternarPanel } from "@/state/seguimiento";
@@ -12,7 +12,7 @@ import { PaletaColores } from "@/components/ui/PaletaColores";
 import { nombreHerramienta } from "@/data/tools";
 import { useChartSession } from "@/state/chartSession";
 import type { EscalaId } from "@/types/chart";
-import type { EstiloDibujo, EstiloLinea } from "@/types/drawing";
+import type { Dibujo, EstiloDibujo, EstiloLinea } from "@/types/drawing";
 
 import { tr } from "@/i18n";
 
@@ -286,8 +286,9 @@ function MenuEstilo({
   if (!dibujo) return null;
 
   const cambiarEstilo = (parcial: Partial<EstiloDibujo>) => {
-    actualizarDibujo(dibujo.id, { estilo: { ...dibujo.estilo, ...parcial } });
+    actualizarDibujo(dibujo.id, { ...colorDeIcono(dibujo, parcial), estilo: { ...dibujo.estilo, ...parcial } });
   };
+  const icono = esIcono(dibujo.tipo);
   const reordenar = (hacia: "frente" | "fondo") => {
     const resto = estado.dibujos.filter((item) => item.id !== dibujo.id);
     cambiar({ dibujos: hacia === "frente" ? [...resto, dibujo] : [dibujo, ...resto] });
@@ -300,8 +301,37 @@ function MenuEstilo({
       <div className="px-3 py-1">
         <PaletaColores valor={dibujo.estilo.color} onCambiar={(color) => cambiarEstilo({ color })} />
       </div>
-      <Grosores valor={dibujo.estilo.grosor} onCambiar={(grosor) => cambiarEstilo({ grosor })} />
-      <div className="mt-1 flex gap-1 px-3">
+      {icono ? (
+        <TamanosIcono dibujo={dibujo} onCambiar={(tamIcono) => actualizarDibujo(dibujo.id, { tamIcono })} />
+      ) : (
+        <Grosores valor={dibujo.estilo.grosor} onCambiar={(grosor) => cambiarEstilo({ grosor })} />
+      )}
+      {icono && dibujo.iconoColor ? (
+        <OpcionMenu onClick={() => actualizarDibujo(dibujo.id, { iconoColor: false })}>{tr("Colores originales del emoji")}</OpcionMenu>
+      ) : null}
+      {CON_FLECHAS.has(dibujo.tipo) ? (
+        <div className="mt-1 flex gap-1 px-3">
+          <button
+            type="button"
+            title={tr("Flecha en el inicio")}
+            aria-pressed={!!dibujo.flechaInicio}
+            onClick={() => actualizarDibujo(dibujo.id, { flechaInicio: !dibujo.flechaInicio })}
+            className={`flex-1 rounded px-1 py-1 text-[11px] ${dibujo.flechaInicio ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover"}`}
+          >
+            ◀── {tr("Inicio")}
+          </button>
+          <button
+            type="button"
+            title={tr("Flecha en el final")}
+            aria-pressed={!!dibujo.flechaFin}
+            onClick={() => actualizarDibujo(dibujo.id, { flechaFin: !dibujo.flechaFin })}
+            className={`flex-1 rounded px-1 py-1 text-[11px] ${dibujo.flechaFin ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover"}`}
+          >
+            {tr("Final")} ──▶
+          </button>
+        </div>
+      ) : null}
+      <div className={`mt-1 flex gap-1 px-3 ${icono ? "hidden" : ""}`}>
         {TRAZOS.map((trazo) => (
           <button
             key={trazo.id}
@@ -497,7 +527,9 @@ export function BarraDibujo({
   const arriba = barra.y - 60 > 8;
   const top = arriba ? barra.y - 56 : barra.y + 20;
   const cambiarEstilo = (parcial: Partial<EstiloDibujo>) =>
-    actualizarDibujo(dibujo.id, { estilo: { ...dibujo.estilo, ...parcial } });
+    actualizarDibujo(dibujo.id, { ...colorDeIcono(dibujo, parcial), estilo: { ...dibujo.estilo, ...parcial } });
+  const icono = esIcono(dibujo.tipo);
+  const tamIcono = dibujo.tamIcono ?? TAM_ICONO;
 
   return (
     <div
@@ -526,12 +558,26 @@ export function BarraDibujo({
           </div>
         ) : null}
       </div>
-      <BotonBarra
-        nombre={tr("Grosor {0}px (pulsa para cambiar)", dibujo.estilo.grosor)}
-        onClick={() => cambiarEstilo({ grosor: (dibujo.estilo.grosor % 4) + 1 })}
-      >
-        <span className="w-5 rounded-full bg-tv-text" style={{ height: dibujo.estilo.grosor }} />
-      </BotonBarra>
+      {icono ? (
+        <>
+          <BotonBarra nombre={tr("Más pequeño")} onClick={() => actualizarDibujo(dibujo.id, { tamIcono: pasoTamano(tamIcono, -1) })}>
+            <span className="text-[15px] leading-none">−</span>
+          </BotonBarra>
+          <span className="w-7 text-center text-[11px] text-tv-muted tabular-nums" title={tr("Tamaño")}>
+            {tamIcono}
+          </span>
+          <BotonBarra nombre={tr("Más grande")} onClick={() => actualizarDibujo(dibujo.id, { tamIcono: pasoTamano(tamIcono, 1) })}>
+            <span className="text-[15px] leading-none">+</span>
+          </BotonBarra>
+        </>
+      ) : (
+        <BotonBarra
+          nombre={tr("Grosor {0}px (pulsa para cambiar)", dibujo.estilo.grosor)}
+          onClick={() => cambiarEstilo({ grosor: (dibujo.estilo.grosor % 4) + 1 })}
+        >
+          <span className="w-5 rounded-full bg-tv-text" style={{ height: dibujo.estilo.grosor }} />
+        </BotonBarra>
+      )}
       <BotonBarra nombre={tr("Propiedades (doble clic sobre el dibujo)")} onClick={() => onPropiedades(dibujo.id)}>
         <IconoEngranaje size={16} />
       </BotonBarra>
@@ -595,4 +641,34 @@ function BotonBarra({
 
 function Divisor() {
   return <span className="mx-0.5 h-5 w-px bg-tv-border" />;
+}
+
+/** Al elegir un color para un icono, se deja de usar el color original del emoji. */
+function colorDeIcono(dibujo: Dibujo, parcial: Partial<EstiloDibujo>): Partial<Dibujo> {
+  return parcial.color && esIcono(dibujo.tipo) ? { iconoColor: true } : {};
+}
+
+/** Tamaño de icono anterior o siguiente de la lista. */
+function pasoTamano(actual: number, paso: -1 | 1): number {
+  if (paso > 0) return TAMANOS_ICONO.find((t) => t > actual) ?? actual;
+  return [...TAMANOS_ICONO].reverse().find((t) => t < actual) ?? actual;
+}
+
+function TamanosIcono({ dibujo, onCambiar }: { dibujo: Dibujo; onCambiar: (tam: number) => void }) {
+  const actual = dibujo.tamIcono ?? TAM_ICONO;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1 px-3">
+      {TAMANOS_ICONO.map((tam) => (
+        <button
+          key={tam}
+          type="button"
+          title={tr("Tamaño")}
+          onClick={() => onCambiar(tam)}
+          className={`min-w-[38px] flex-1 rounded px-1 py-1 text-[11px] tabular-nums ${actual === tam ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover"}`}
+        >
+          {tam}
+        </button>
+      ))}
+    </div>
+  );
 }
