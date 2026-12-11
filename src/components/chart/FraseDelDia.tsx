@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from "react";
 import type { IChartApi } from "lightweight-charts";
 import { diaDelAno, frase as fraseNumero, TOTAL_FRASES, type Frase } from "@/i18n/frases";
 import { tr } from "@/i18n";
-import { useVerFrase } from "@/state/preferencias";
+import { useColorFrase, useVerFrase } from "@/state/preferencias";
 
 interface Posicion {
   top: number;
@@ -18,13 +18,17 @@ export function FraseDelDia({
   graficoRef,
   contenedorRef,
   version,
+  colorTexto,
 }: {
   graficoRef: RefObject<IChartApi | null>;
   contenedorRef: RefObject<HTMLDivElement | null>;
   /** Cambia cuando se rehacen los paneles. */
   version: unknown;
+  /** Color del texto del gráfico (oscuro en fondos claros y claro en los oscuros). */
+  colorTexto: string;
 }) {
   const visible = useVerFrase();
+  const colorElegido = useColorFrase();
   const [frase, setFrase] = useState<Frase | null>(null);
   /** Desplazamiento elegido con «Otra frase» (0 = la del día). */
   const [salto, setSalto] = useState(0);
@@ -94,14 +98,14 @@ export function FraseDelDia({
       style={{ top: posicion.top, right: posicion.right }}
     >
       <div className="group pointer-events-auto flex min-w-0 max-w-[820px] items-center gap-1.5">
-        <p className="min-w-0 truncate text-[11px] italic text-tv-muted opacity-70" title={`${frase.texto} — ${frase.autor}`}>
+        <p className="min-w-0 truncate text-[11px] italic" style={{ color: colorElegido === "auto" ? colorTexto : colorElegido, opacity: colorElegido === "auto" ? 0.72 : 0.95 }} title={`${frase.texto} — ${frase.autor}`}>
           “{frase.texto}” <span className="not-italic opacity-80">— {frase.autor}</span>
         </p>
         <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-          <button type="button" title={tr("Otra frase")} onClick={otra} className="rounded px-1 text-[11px] text-tv-muted hover:bg-tv-hover hover:text-tv-text">
+          <button type="button" title={tr("Otra frase")} onClick={otra} className="rounded px-1 text-[11px] opacity-70 hover:bg-tv-hover hover:opacity-100" style={{ color: colorTexto }}>
             ↻
           </button>
-          <button type="button" title={copiada ? tr("Copiada") : tr("Copiar la frase")} onClick={copiar} className="rounded px-1 text-[11px] text-tv-muted hover:bg-tv-hover hover:text-tv-text">
+          <button type="button" title={copiada ? tr("Copiada") : tr("Copiar la frase")} onClick={copiar} className="rounded px-1 text-[11px] opacity-70 hover:bg-tv-hover hover:opacity-100" style={{ color: colorTexto }}>
             {copiada ? "✓" : "⧉"}
           </button>
         </span>

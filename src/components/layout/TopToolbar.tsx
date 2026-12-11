@@ -1,6 +1,15 @@
 import { abrirFuentesDatos } from "@/components/layout/FuentesDatos";
 import { SelectorIdioma } from "@/i18n/SelectorIdioma";
-import { fijarAjusteDividendos, fijarVerEventos, fijarVerFrase, useAjusteDividendos, useVerEventos, useVerFrase } from "@/state/preferencias";
+import {
+  fijarAjusteDividendos,
+  fijarColorFrase,
+  fijarVerEventos,
+  fijarVerFrase,
+  useAjusteDividendos,
+  useColorFrase,
+  useVerEventos,
+  useVerFrase,
+} from "@/state/preferencias";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndicatorDialog } from "@/components/indicators/IndicatorDialog";
 import {
@@ -55,6 +64,7 @@ const botonActivo = "bg-tv-hover font-medium text-tv-text";
 export function TopToolbar() {
   const verEventos = useVerEventos();
   const verFrase = useVerFrase();
+  const colorFrase = useColorFrase();
   const ajusteDividendos = useAjusteDividendos();
   const sesion = useChartSession();
   const { estado, busqueda } = sesion;
@@ -459,6 +469,38 @@ export function TopToolbar() {
                 />
                 {tr("Frase del día")}
               </label>
+              {verFrase ? (
+                <div className="flex items-center gap-1.5 px-3 pb-1.5 pl-8 text-[12px] text-tv-muted">
+                  <span>{tr("Color de la frase")}</span>
+                  <button
+                    type="button"
+                    onClick={() => fijarColorFrase("auto")}
+                    title={tr("Se adapta al fondo del gráfico")}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] ${colorFrase === "auto" ? "border-tv-accent text-tv-text" : "border-tv-border hover:text-tv-text"}`}
+                  >
+                    {tr("Auto")}
+                  </button>
+                  {["#131722", "#ffffff", "#2962ff", "#b8860b"].map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={tr("Color {0}", color)}
+                      title={color}
+                      onClick={() => fijarColorFrase(color)}
+                      className={`h-4 w-4 rounded-full border ${colorFrase === color ? "ring-2 ring-tv-accent" : ""} border-tv-border`}
+                      style={{ background: color }}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    aria-label={tr("Otro color")}
+                    title={tr("Otro color")}
+                    value={colorFrase === "auto" ? "#131722" : colorFrase}
+                    onChange={(evento) => fijarColorFrase(evento.target.value)}
+                    className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                  />
+                </div>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {

@@ -822,5 +822,9 @@
  "Aplicar este estilo": "Bu stili uygula",
  "Borrar este estilo": "Bu stili sil",
  "Sustituye al estilo más antiguo": "En eski stilin yerini alır",
- "Guardar el estilo de este dibujo": "Bu çizimin stilini kaydet"
+ "Guardar el estilo de este dibujo": "Bu çizimin stilini kaydet",
+ "Color de la frase": "Söz rengi",
+ "Se adapta al fondo del gráfico": "Grafik arka planına uyum sağlar",
+ "Auto": "Otomatik",
+ "Otro color": "Başka renk"
 }

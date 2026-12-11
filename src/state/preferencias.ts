@@ -78,3 +78,24 @@ export function fijarVerFrase(valor: boolean) {
   almacen.setItem(CLAVE_FRASE, valor ? "1" : "0");
   for (const aviso of oyentesFrase) aviso();
 }
+
+/** Color de la frase: "auto" (el del texto del gráfico, se adapta al fondo) o un color elegido. */
+const CLAVE_COLOR_FRASE = "vistalocal.frase.color";
+let colorFrase = almacen.getItem(CLAVE_COLOR_FRASE) ?? "auto";
+
+export function useColorFrase(): string {
+  return useSyncExternalStore(
+    (aviso) => {
+      oyentesFrase.add(aviso);
+      return () => oyentesFrase.delete(aviso);
+    },
+    () => colorFrase,
+    () => colorFrase,
+  );
+}
+
+export function fijarColorFrase(valor: string) {
+  colorFrase = valor;
+  almacen.setItem(CLAVE_COLOR_FRASE, valor);
+  for (const aviso of oyentesFrase) aviso();
+}

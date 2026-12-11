@@ -820,7 +820,7 @@ export function ChartView() {
         seriesRef={indicadoresSerieRef}
         version={versionPaneles}
       />
-      {esActivo ? <FraseDelDia graficoRef={graficoRef} contenedorRef={contenedorRef} version={versionPaneles} /> : null}
+      {esActivo ? <FraseDelDia graficoRef={graficoRef} contenedorRef={contenedorRef} version={versionPaneles} colorTexto={colores.texto} /> : null}
       {esActivo ? <BarraFavoritas /> : null}
       {repeticion.activa && repeticion.eligiendo ? (
         <SelectorInicioRepeticion graficoRef={graficoRef} velas={mercadoCompleto?.velas ?? []} />
