@@ -3,12 +3,19 @@ import { IconoCandado, IconoCheck, IconoCopiar, IconoEngranaje, IconoPapelera } 
 import { estiloLinea, LINEAS, nombreIndicador, resumenIndicador } from "@/data/indicators";
 import { esOscilador } from "@/lib/chart/pintarIndicadores";
 import { formatoPrecio } from "@/lib/chart/format";
-import { CON_FLECHAS, crearDibujo, esIcono, TAM_ICONO, TAMANOS_ICONO } from "@/lib/drawings/geometry";
+import { CON_FLECHAS, crearDibujo, esIcono, TAM_ICONO, TAMANOS_ICONO, tieneFlechaFin } from "@/lib/drawings/geometry";
 import { claveDibujos } from "@/lib/drawings/storage";
 import { crearAlerta } from "@/state/alertas";
 import { alternarPanel } from "@/state/seguimiento";
 import type { BarraFlotante, EditorTexto, MenuContexto } from "@/components/chart/useDibujos";
 import { PaletaColores } from "@/components/ui/PaletaColores";
+import {
+  borrarEstiloRapido,
+  cambiosDeEstilo,
+  guardarEstiloRapido,
+  MAX_ESTILOS_RAPIDOS,
+  useEstilosRapidos,
+} from "@/lib/drawings/estilosRapidos";
 import { nombreHerramienta } from "@/data/tools";
 import { useChartSession } from "@/state/chartSession";
 import type { EscalaId } from "@/types/chart";
@@ -323,9 +330,9 @@ function MenuEstilo({
           <button
             type="button"
             title={tr("Flecha en el final")}
-            aria-pressed={!!dibujo.flechaFin}
-            onClick={() => actualizarDibujo(dibujo.id, { flechaFin: !dibujo.flechaFin })}
-            className={`flex-1 rounded px-1 py-1 text-[11px] ${dibujo.flechaFin ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover"}`}
+            aria-pressed={tieneFlechaFin(dibujo)}
+            onClick={() => actualizarDibujo(dibujo.id, { flechaFin: !tieneFlechaFin(dibujo) })}
+            className={`flex-1 rounded px-1 py-1 text-[11px] ${tieneFlechaFin(dibujo) ? "bg-tv-hover text-tv-text" : "text-tv-muted hover:bg-tv-hover"}`}
           >
             {tr("Final")} ──▶
           </button>
@@ -519,10 +526,12 @@ export function BarraDibujo({
 }) {
   const { estado, actualizarDibujo, eliminarDibujo } = useChartSession();
   const [paleta, setPaleta] = useState(false);
+  const [estilos, setEstilos] = useState(false);
+  const rapidos = useEstilosRapidos();
   const dibujo = estado.dibujos.find((item) => item.id === barra.id);
   if (!dibujo) return null;
 
-  const ANCHO = 340;
+  const ANCHO = 380;
   const left = Math.max(8, Math.min(barra.x - ANCHO / 2, window.innerWidth - ANCHO - 8));
   const arriba = barra.y - 60 > 8;
   const top = arriba ? barra.y - 56 : barra.y + 20;
@@ -563,7 +572,7 @@ export function BarraDibujo({
           <BotonBarra nombre={tr("Más pequeño")} onClick={() => actualizarDibujo(dibujo.id, { tamIcono: pasoTamano(tamIcono, -1) })}>
             <span className="text-[15px] leading-none">−</span>
           </BotonBarra>
-          <span className="w-7 text-center text-[11px] text-tv-muted tabular-nums" title={tr("Tamaño")}>
+          <span className="w-7 text-center text-[11px] text-tv-muted tabular-nums" title={tr("Tamaño (Ctrl + rueda sobre el icono)")}>
             {tamIcono}
           </span>
           <BotonBarra nombre={tr("Más grande")} onClick={() => actualizarDibujo(dibujo.id, { tamIcono: pasoTamano(tamIcono, 1) })}>
@@ -578,6 +587,66 @@ export function BarraDibujo({
           <span className="w-5 rounded-full bg-tv-text" style={{ height: dibujo.estilo.grosor }} />
         </BotonBarra>
       )}
+      <div className="relative">
+        <BotonBarra nombre={tr("Estilos rápidos")} onClick={() => setEstilos((actual) => !actual)} activo={estilos}>
+          <span className="text-[14px] leading-none">★</span>
+        </BotonBarra>
+        {estilos ? (
+          <div
+            className={`absolute left-0 z-50 w-[230px] rounded-md border border-tv-border bg-tv-panel p-2 shadow-2xl shadow-black/50 ${
+              arriba ? "top-full mt-1" : "bottom-full mb-1"
+            }`}
+          >
+            <p className="px-1 pb-1.5 text-[11px] tracking-wide text-tv-muted uppercase">{tr("Estilos rápidos")}</p>
+            {rapidos.length === 0 ? (
+              <p className="px-1 pb-2 text-[12px] text-tv-muted">{tr("Guarda aquí tus combinaciones de color, grosor y flechas para aplicarlas con un clic.")}</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-1 pb-2">
+                {rapidos.map((rapido) => (
+                  <div key={rapido.id} className="group relative">
+                    <button
+                      type="button"
+                      title={tr("Aplicar este estilo")}
+                      onClick={() => {
+                        actualizarDibujo(dibujo.id, cambiosDeEstilo(rapido));
+                        setEstilos(false);
+                      }}
+                      className="flex h-9 w-full items-center justify-center gap-0.5 rounded border border-tv-border hover:border-tv-muted"
+                      style={{ opacity: Math.max(0.35, rapido.estilo.opacidad / 100) }}
+                    >
+                      {rapido.flechaInicio ? <span className="text-[9px]" style={{ color: rapido.estilo.color }}>◀</span> : null}
+                      <span
+                        className="w-8"
+                        style={{
+                          borderTop: `${rapido.estilo.grosor}px ${rapido.estilo.estilo === "solid" ? "solid" : rapido.estilo.estilo} ${rapido.estilo.color}`,
+                        }}
+                      />
+                      {rapido.flechaFin ? <span className="text-[9px]" style={{ color: rapido.estilo.color }}>▶</span> : null}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={tr("Borrar este estilo")}
+                      title={tr("Borrar este estilo")}
+                      onClick={() => borrarEstiloRapido(rapido.id)}
+                      className="absolute -top-1 -right-1 hidden h-4 w-4 items-center justify-center rounded-full bg-tv-border text-[10px] leading-none text-tv-text group-hover:flex hover:bg-tv-down"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => guardarEstiloRapido(dibujo)}
+              className="w-full rounded px-1 py-1 text-left text-[12px] text-tv-accent hover:bg-tv-hover"
+              title={rapidos.length >= MAX_ESTILOS_RAPIDOS ? tr("Sustituye al estilo más antiguo") : undefined}
+            >
+              + {tr("Guardar el estilo de este dibujo")}
+            </button>
+          </div>
+        ) : null}
+      </div>
       <BotonBarra nombre={tr("Propiedades (doble clic sobre el dibujo)")} onClick={() => onPropiedades(dibujo.id)}>
         <IconoEngranaje size={16} />
       </BotonBarra>

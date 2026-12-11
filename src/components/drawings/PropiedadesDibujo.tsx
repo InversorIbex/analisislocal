@@ -3,7 +3,7 @@ import { IconoCerrar } from "@/components/icons/Icons";
 import { PaletaColores } from "@/components/ui/PaletaColores";
 import { nombreHerramienta } from "@/data/tools";
 import { formatoFecha } from "@/lib/chart/format";
-import { CON_FLECHAS, esIcono, nivelesEditables, PATRONES, TAM_ICONO, TAMANOS_ICONO, tieneNiveles } from "@/lib/drawings/geometry";
+import { CON_FLECHAS, esIcono, tieneFlechaFin, nivelesEditables, PATRONES, TAM_ICONO, TAMANOS_ICONO, tieneNiveles } from "@/lib/drawings/geometry";
 import { borrarPredeterminado, guardarPredeterminado, predeterminado } from "@/lib/drawings/predeterminados";
 import { useChartSession } from "@/state/chartSession";
 import type { HerramientaId } from "@/types/chart";
@@ -132,6 +132,16 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
                       onCambiar={(color) => cambiar({ iconoColor: true, estilo: { ...borrador.estilo, color } })}
                     />
                   </Fila>
+                  <Fila etiqueta={tr("Etiqueta")}>
+                    <input
+                      value={borrador.texto ?? ""}
+                      maxLength={40}
+                      placeholder={tr("Entrada, stop, objetivo…")}
+                      onChange={(e) => cambiar({ texto: e.target.value })}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className={claseSelect + " px-2"}
+                    />
+                  </Fila>
                   <Fila etiqueta={tr("Tamaño")}>
                     <select value={borrador.tamIcono ?? TAM_ICONO} onChange={(e) => cambiar({ tamIcono: Number(e.target.value) })} className={claseSelect}>
                       {TAMANOS_ICONO.map((t) => (
@@ -235,7 +245,19 @@ export function PropiedadesDibujo({ id, temporalidad, onCerrar }: { id: string; 
               {CON_FLECHAS.has(tipo) ? (
                 <>
                   <Casilla etiqueta={tr("Flecha en el inicio")} valor={!!borrador.flechaInicio} onCambiar={(v) => cambiar({ flechaInicio: v })} />
-                  <Casilla etiqueta={tr("Flecha en el final")} valor={!!borrador.flechaFin} onCambiar={(v) => cambiar({ flechaFin: v })} />
+                  <Casilla etiqueta={tr("Flecha en el final")} valor={tieneFlechaFin(borrador)} onCambiar={(v) => cambiar({ flechaFin: v })} />
+                  {borrador.flechaInicio || tieneFlechaFin(borrador) ? (
+                    <Fila etiqueta={tr("Punta de flecha")}>
+                      <select
+                        value={borrador.flechaEstilo ?? "rellena"}
+                        onChange={(e) => cambiar({ flechaEstilo: e.target.value as "rellena" | "abierta" })}
+                        className={claseSelect}
+                      >
+                        <option value="rellena">{tr("Rellena")} ▶</option>
+                        <option value="abierta">{tr("Abierta")} ＞</option>
+                      </select>
+                    </Fila>
+                  ) : null}
                 </>
               ) : null}
               {LINEALES.has(tipo) || tipo === "rectangle" ? (

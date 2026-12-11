@@ -39,6 +39,8 @@ export interface OpcionesDibujo {
   /** Punta de flecha (del color de la línea) en el primer / segundo extremo. */
   flechaInicio?: boolean;
   flechaFin?: boolean;
+  /** Forma de las puntas: rellena (por defecto) o abierta (en «V»). */
+  flechaEstilo?: "rellena" | "abierta";
   /** Tamaño de los iconos (px). */
   tamIcono?: number;
   /** Pintar el icono con el color del dibujo en vez de con los colores del emoji. */

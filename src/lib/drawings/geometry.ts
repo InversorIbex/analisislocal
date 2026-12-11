@@ -187,7 +187,12 @@ export function cajaIcono(dibujo: Pick<Dibujo, "tamIcono">, a: XY): { x: number;
 }
 
 /** Líneas que pueden llevar punta de flecha en sus extremos. */
-export const CON_FLECHAS = new Set<HerramientaId>(["trendline", "ray", "info-line", "trend-angle", "extended"]);
+export const CON_FLECHAS = new Set<HerramientaId>(["trendline", "ray", "info-line", "trend-angle", "extended", "polyline", "path"]);
+
+/** Si el dibujo lleva flecha al final (el trayecto la lleva por defecto). */
+export function tieneFlechaFin(dibujo: Pick<Dibujo, "tipo" | "flechaFin">): boolean {
+  return dibujo.flechaFin ?? dibujo.tipo === "path";
+}
 
 export function puntosNecesarios(tipo: HerramientaId): number {
   const patron = PATRONES[tipo];
@@ -436,7 +441,14 @@ function tocaCuerpo(
   if (!a) return false;
   if (esIcono(dibujo.tipo)) {
     const caja = cajaIcono(dibujo, a);
-    return Math.hypot(x - caja.x, y - caja.y) <= caja.radio;
+    if (Math.hypot(x - caja.x, y - caja.y) <= caja.radio) return true;
+    // La etiqueta de debajo también sirve para seleccionarlo.
+    const etiqueta = dibujo.texto?.trim();
+    if (!etiqueta) return false;
+    const tamLetra = Math.max(10, Math.round((dibujo.tamIcono ?? TAM_ICONO) * 0.42));
+    const mitad = (etiqueta.length * tamLetra * 0.6) / 2 + 4;
+    const arriba = caja.y + caja.radio * 0.85;
+    return Math.abs(x - caja.x) <= mitad && y >= arriba - 2 && y <= arriba + tamLetra + 4;
   }
   switch (dibujo.tipo) {
     case "horizontal":

@@ -24,10 +24,18 @@ export function diaDelAno(fecha: Date): number {
 }
 
 export async function fraseDelDia(fecha = new Date()): Promise<Frase | null> {
+  return frase(diaDelAno(fecha));
+}
+
+/** Número de frases de la lista (365). */
+export const TOTAL_FRASES = 365;
+
+/** Frase número `numero` (se da la vuelta si pasa del total). */
+export async function frase(numero: number): Promise<Frase | null> {
   try {
     const maestra = (await archivos["./frases/es.json"]?.())?.default as [string, string][] | undefined;
     if (!maestra?.length) return null;
-    const indice = diaDelAno(fecha) % maestra.length;
+    const indice = ((numero % maestra.length) + maestra.length) % maestra.length;
     const [original, autor] = maestra[indice] ?? ["", ""];
     let texto = original;
     const cargar = IDIOMA !== "es" ? archivos[`./frases/${IDIOMA}.json`] : undefined;

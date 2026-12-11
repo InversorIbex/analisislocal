@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { IChartApi } from "lightweight-charts";
-import { fraseDelDia, type Frase } from "@/i18n/frases";
+import { diaDelAno, frase as fraseNumero, TOTAL_FRASES, type Frase } from "@/i18n/frases";
+import { tr } from "@/i18n";
 import { useVerFrase } from "@/state/preferencias";
 
 interface Posicion {
@@ -25,6 +26,9 @@ export function FraseDelDia({
 }) {
   const visible = useVerFrase();
   const [frase, setFrase] = useState<Frase | null>(null);
+  /** Desplazamiento elegido con «Otra frase» (0 = la del día). */
+  const [salto, setSalto] = useState(0);
+  const [copiada, setCopiada] = useState(false);
   const [posicion, setPosicion] = useState<Posicion | null>(null);
 
   // La frase cambia a medianoche: se comprueba cada diez minutos.
@@ -33,10 +37,10 @@ export function FraseDelDia({
     let vivo = true;
     let dia = -1;
     const cargar = () => {
-      const hoy = new Date().getDate();
+      const hoy = diaDelAno(new Date());
       if (hoy === dia) return;
       dia = hoy;
-      void fraseDelDia().then((nueva) => {
+      void fraseNumero(hoy + salto).then((nueva) => {
         if (vivo) setFrase(nueva);
       });
     };
@@ -46,7 +50,7 @@ export function FraseDelDia({
       vivo = false;
       window.clearInterval(reloj);
     };
-  }, [visible]);
+  }, [visible, salto]);
 
   useEffect(() => {
     const grafico = graficoRef.current;
@@ -77,15 +81,31 @@ export function FraseDelDia({
   }, [graficoRef, contenedorRef, version, visible]);
 
   if (!visible || !frase || !posicion) return null;
+  const copiar = () => {
+    void navigator.clipboard?.writeText(`“${frase.texto}” — ${frase.autor}`).then(() => {
+      setCopiada(true);
+      window.setTimeout(() => setCopiada(false), 1500);
+    });
+  };
+  const otra = () => setSalto((actual) => (actual + 1 + Math.floor(Math.random() * (TOTAL_FRASES - 1))) % TOTAL_FRASES);
   return (
     <div
       className="pointer-events-none absolute left-0 z-[5] flex justify-center px-16 select-none"
       style={{ top: posicion.top, right: posicion.right }}
-      aria-hidden
     >
-      <p className="max-w-[760px] min-w-0 truncate text-[11px] italic text-tv-muted opacity-70" title={`${frase.texto} — ${frase.autor}`}>
-        “{frase.texto}” <span className="not-italic opacity-80">— {frase.autor}</span>
-      </p>
+      <div className="group pointer-events-auto flex min-w-0 max-w-[820px] items-center gap-1.5">
+        <p className="min-w-0 truncate text-[11px] italic text-tv-muted opacity-70" title={`${frase.texto} — ${frase.autor}`}>
+          “{frase.texto}” <span className="not-italic opacity-80">— {frase.autor}</span>
+        </p>
+        <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+          <button type="button" title={tr("Otra frase")} onClick={otra} className="rounded px-1 text-[11px] text-tv-muted hover:bg-tv-hover hover:text-tv-text">
+            ↻
+          </button>
+          <button type="button" title={copiada ? tr("Copiada") : tr("Copiar la frase")} onClick={copiar} className="rounded px-1 text-[11px] text-tv-muted hover:bg-tv-hover hover:text-tv-text">
+            {copiada ? "✓" : "⧉"}
+          </button>
+        </span>
+      </div>
     </div>
   );
 }

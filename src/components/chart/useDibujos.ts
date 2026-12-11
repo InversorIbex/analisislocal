@@ -3,8 +3,11 @@ import type { ISeriesApi, SeriesType } from "lightweight-charts";
 import {
   crearDibujo,
   esHerramientaDibujo,
+  esIcono,
   estiloInicial,
   MULTIPUNTO,
+  TAM_ICONO,
+  TAMANOS_ICONO,
   puntosNecesarios,
   TRAZO_LIBRE,
 } from "@/lib/drawings/geometry";
@@ -891,6 +894,25 @@ export function useDibujos({
       if (!menuRef.current || !destino || contenedor.contains(destino) || destino.closest("[data-popup]")) return;
       cerrarMenu();
     };
+    // Ctrl + rueda sobre un icono: lo agranda o lo achica (sin hacer zoom en el gráfico).
+    const alRueda = (evento: WheelEvent) => {
+      if (!evento.ctrlKey) return;
+      const capa = capaRef.current;
+      const coords = coordenadas(evento, false);
+      if (!capa || !coords) return;
+      const impacto = capa.impactar(coords.x, coords.y, coords.ancho, coords.alto);
+      const dibujo = impacto ? dibujosRef.current.find((item) => item.id === impacto.id) : undefined;
+      if (!dibujo || dibujo.bloqueado || !esIcono(dibujo.tipo)) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      const actual = dibujo.tamIcono ?? TAM_ICONO;
+      const siguiente =
+        evento.deltaY < 0
+          ? (TAMANOS_ICONO.find((t) => t > actual) ?? actual)
+          : ([...TAMANOS_ICONO].reverse().find((t) => t < actual) ?? actual);
+      if (siguiente !== actual) actualizarRef.current(dibujo.id, { tamIcono: siguiente });
+    };
+    contenedor.addEventListener("wheel", alRueda, { capture: true, passive: false });
     window.addEventListener("pointerdown", alBajarFuera, true);
     contenedor.addEventListener("pointerdown", alBajar, true);
     contenedor.addEventListener("mousedown", alRaton, true);
@@ -899,6 +921,7 @@ export function useDibujos({
     contenedor.addEventListener("contextmenu", procesarMenu, true);
     window.addEventListener("keydown", procesarTecla, true);
     return () => {
+      contenedor.removeEventListener("wheel", alRueda, { capture: true });
       window.removeEventListener("pointerdown", alBajarFuera, true);
       contenedor.removeEventListener("pointerdown", alBajar, true);
       contenedor.removeEventListener("mousedown", alRaton, true);

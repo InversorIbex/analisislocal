@@ -45,6 +45,7 @@ import {
   perfilRangoFijo,
   cajaIcono,
   TAM_ICONO,
+  tieneFlechaFin,
 } from "@/lib/drawings/geometry";
 
 import { LOCALE, tr } from "@/i18n";
@@ -115,7 +116,7 @@ function lineaConFlechas(ctx: CanvasRenderingContext2D, dibujo: Dibujo, desde: X
   const largo = Math.hypot(hasta.x - desde.x, hasta.y - desde.y);
   const punta = 8 + ctx.lineWidth * 3;
   const inicio = !!dibujo.flechaInicio && largo > punta * 1.5;
-  const fin = !!dibujo.flechaFin && largo > punta * 1.5;
+  const fin = tieneFlechaFin(dibujo) && largo > punta * 1.5;
   if (!inicio && !fin) {
     trazo(ctx, desde, hasta);
     return;
@@ -123,14 +124,30 @@ function lineaConFlechas(ctx: CanvasRenderingContext2D, dibujo: Dibujo, desde: X
   // La línea se acorta un poco para que no asome por la punta.
   const ux = (hasta.x - desde.x) / largo;
   const uy = (hasta.y - desde.y) / largo;
-  const recorte = punta * 0.6;
+  const recorte = dibujo.flechaEstilo === "abierta" ? 0 : punta * 0.6;
   trazo(
     ctx,
     inicio ? { x: desde.x + ux * recorte, y: desde.y + uy * recorte } : desde,
     fin ? { x: hasta.x - ux * recorte, y: hasta.y - uy * recorte } : hasta,
   );
-  if (fin) puntaFlecha(ctx, desde, hasta, punta);
-  if (inicio) puntaFlecha(ctx, hasta, desde, punta);
+  if (fin) dibujarPunta(ctx, dibujo, desde, hasta, punta);
+  if (inicio) dibujarPunta(ctx, dibujo, hasta, desde, punta);
+}
+
+function dibujarPunta(ctx: CanvasRenderingContext2D, dibujo: Dibujo, desde: XY, punta: XY, largo: number): void {
+  if (dibujo.flechaEstilo !== "abierta") {
+    puntaFlecha(ctx, desde, punta, largo);
+    return;
+  }
+  const angulo = Math.atan2(punta.y - desde.y, punta.x - desde.x);
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(punta.x - largo * Math.cos(angulo - 0.5), punta.y - largo * Math.sin(angulo - 0.5));
+  ctx.lineTo(punta.x, punta.y);
+  ctx.lineTo(punta.x - largo * Math.cos(angulo + 0.5), punta.y - largo * Math.sin(angulo + 0.5));
+  ctx.stroke();
+  ctx.restore();
 }
 
 function puntaFlecha(ctx: CanvasRenderingContext2D, desde: XY, punta: XY, largo: number): void {
@@ -1151,6 +1168,17 @@ function pintarAvanzado(
       ctx.textBaseline = "middle";
       ctx.fillText(glifo, caja.x, caja.y);
     }
+    const etiquetaIcono = dibujo.texto?.trim();
+    if (etiquetaIcono) {
+      ctx.font = fuente(Math.max(10, Math.round(tam * 0.42)));
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(19, 23, 34, 0.85)";
+      ctx.strokeText(etiquetaIcono, caja.x, caja.y + caja.radio * 0.85);
+      ctx.fillStyle = color;
+      ctx.fillText(etiquetaIcono, caja.x, caja.y + caja.radio * 0.85);
+    }
     ctx.restore();
     return true;
   }
@@ -1199,13 +1227,13 @@ function pintarAvanzado(
       ctx.restore();
     }
     ctx.stroke();
-    const ultimo = pts[pts.length - 1];
-    const penultimo = pts[pts.length - 2];
-    if (dibujo.tipo === "path" && ultimo && penultimo) {
-      ctx.save();
-      ctx.setLineDash([]);
-      cabeza(ctx, penultimo, ultimo);
-      ctx.restore();
+    if (!(dibujo.tipo === "polyline" && dibujo.cerrado)) {
+      const [primero, segundo] = pts;
+      const ultimo = pts[pts.length - 1];
+      const penultimo = pts[pts.length - 2];
+      const punta = 8 + ctx.lineWidth * 3;
+      if (tieneFlechaFin(dibujo) && ultimo && penultimo) dibujarPunta(ctx, dibujo, penultimo, ultimo, punta);
+      if (dibujo.flechaInicio && primero && segundo) dibujarPunta(ctx, dibujo, segundo, primero, punta);
     }
     return true;
   }

@@ -34,6 +34,7 @@ const OPCIONES: (keyof OpcionesDibujo)[] = [
   "niveles",
   "flechaInicio",
   "flechaFin",
+  "flechaEstilo",
   "tamIcono",
   "iconoColor",
 ];
