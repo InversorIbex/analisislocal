@@ -826,5 +826,19 @@
  "Color de la frase": "Söz rengi",
  "Se adapta al fondo del gráfico": "Grafik arka planına uyum sağlar",
  "Auto": "Otomatik",
- "Otro color": "Başka renk"
+ "Otro color": "Başka renk",
+ "Volumen relativo": "Göreli hacim",
+ "Canal de regresión lineal": "Doğrusal regresyon kanalı",
+ "Giro mínimo (%)": "Minimum dönüş (%)",
+ "Umbral de volumen alto (× la media)": "Yüksek hacim eşiği (× ortalama)",
+ "Volumen normal": "Normal hacim",
+ "Volumen alto": "Yüksek hacim",
+ "Umbral y media (1×)": "Eşik ve ortalama (1×)",
+ "Regresión": "Regresyon",
+ "Stop de largos": "Uzun pozisyon stopu",
+ "Stop de cortos": "Kısa pozisyon stopu",
+ "Une los máximos y mínimos que giran más de un %: muestra la estructura de la tendencia sin ruido.": "Belirli bir yüzdeden fazla dönen tepe ve dipleri birleştirir: trend yapısını gürültüsüz gösterir.",
+ "Volumen de cada vela frente a su media: por encima del umbral, volumen anormalmente alto.": "Her mumun hacmi ortalamasına göre: eşiğin üzerinde olağandışı yüksek hacim.",
+ "Recta de tendencia de mínimos cuadrados de las últimas N velas, con bandas de desviación.": "Son N mumun en küçük kareler trend çizgisi, sapma bantlarıyla.",
+ "Stop dinámico a N × ATR del máximo (largos) o del mínimo (cortos) que sigue a la tendencia.": "Trendi izleyen, tepeden (uzun) veya dipten (kısa) N × ATR uzaklıkta dinamik stop."
 }

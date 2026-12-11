@@ -24,9 +24,7 @@ export const CATEGORIAS: { id: CategoriaIndicador | "favoritos" | "todos"; etiqu
 ];
 
 /** Indicadores añadidos en la última versión: llevan la etiqueta «Nuevo» en el buscador. */
-export const NUEVOS = new Set([
-  "hma", "dema", "tema", "stochrsi", "aroon", "cmf", "squeeze", "rs", "mansfield", "patrones", "divergencias", "cruces",
-]);
+export const NUEVOS = new Set(["zigzag", "rvol", "linreg", "chandelier"]);
 
 export const INDICADORES: IndicadorInfo[] = [
   { id: "sma", nombre: tr("Media móvil simple"), categoria: "tendencia", descripcion: tr("Promedio del precio de los últimos N periodos.") },
@@ -64,6 +62,10 @@ export const INDICADORES: IndicadorInfo[] = [
   { id: "mansfield", nombre: tr("Fuerza relativa de Mansfield"), categoria: "fuerza", descripcion: tr("Fuerza relativa frente a su media: por encima de 0 lo hace mejor que el índice.") },
   { id: "cruces", nombre: tr("Cruce dorado / cruce de la muerte"), categoria: "senales", descripcion: tr("Dos medias (50 y 200 por defecto) con flechas donde se cruzan.") },
   { id: "patrones", nombre: tr("Patrones de velas"), categoria: "senales", descripcion: tr("Marca envolventes, martillos, estrellas fugaces, estrellas de la mañana/tarde…") },
+  { id: "zigzag", nombre: tr("ZigZag"), categoria: "tendencia", descripcion: tr("Une los máximos y mínimos que giran más de un %: muestra la estructura de la tendencia sin ruido.") },
+  { id: "rvol", nombre: tr("Volumen relativo"), categoria: "volumen", descripcion: tr("Volumen de cada vela frente a su media: por encima del umbral, volumen anormalmente alto.") },
+  { id: "linreg", nombre: tr("Canal de regresión lineal"), categoria: "tendencia", descripcion: tr("Recta de tendencia de mínimos cuadrados de las últimas N velas, con bandas de desviación.") },
+  { id: "chandelier", nombre: tr("Chandelier Exit"), categoria: "volatilidad", descripcion: tr("Stop dinámico a N × ATR del máximo (largos) o del mínimo (cortos) que sigue a la tendencia.") },
   { id: "divergencias", nombre: tr("Divergencias RSI"), categoria: "senales", descripcion: tr("RSI con las divergencias alcistas y bajistas con el precio dibujadas.") },
 ];
 
@@ -165,6 +167,10 @@ export const PARAMETROS: Record<string, ParametroIndicador[]> = {
     { id: "multKc", etiqueta: tr("Multiplicador Keltner"), defecto: 1.5, min: 0.1, max: 10, paso: 0.1 },
   ],
   rs: [],
+  zigzag: [{ id: "desviacion", etiqueta: tr("Giro mínimo (%)"), defecto: 5, min: 0.1, max: 50, paso: 0.1 }],
+  rvol: [periodo(20), { id: "umbral", etiqueta: tr("Umbral de volumen alto (× la media)"), defecto: 2, min: 1, max: 10, paso: 0.1 }],
+  linreg: [periodo(100), { id: "desviaciones", etiqueta: tr("Desviación típica"), defecto: 2, min: 0.1, max: 10, paso: 0.1 }],
+  chandelier: [periodo(22), { id: "multiplicador", etiqueta: tr("Multiplicador"), defecto: 3, min: 0.1, max: 20, paso: 0.1 }],
   mansfield: [periodo(52, tr("Media de la fuerza relativa"))],
   cruces: [
     { id: "rapida", etiqueta: tr("Media rápida"), defecto: 50, min: 1, max: 500 },
@@ -200,6 +206,7 @@ for (const tipo of ADMITE_MEDIA) PARAMETROS[tipo] = [...(PARAMETROS[tipo] ?? [])
 export const ADMITE_TEMPORALIDAD = new Set([
   "sma", "ema", "hma", "dema", "tema", "vwma", "bb", "keltner", "donchian", "supertrend", "psar", "ichimoku",
   "rsi", "macd", "stoch", "stochrsi", "cci", "atr", "adx", "mfi", "williams", "momentum", "roc", "aroon", "cmf",
+  "chandelier", "rvol",
 ]);
 
 /** Indicadores que comparan con otro símbolo. */
@@ -320,6 +327,21 @@ export const LINEAS: Record<string, DefinicionLinea[]> = {
     { id: "libre", etiqueta: tr("Sin compresión (punto)"), color: "#9598a1", soloColor: true },
   ],
   rs: [{ id: "linea", etiqueta: tr("Fuerza relativa"), color: "#2962ff" }],
+  zigzag: unica("#ff9800", "ZigZag"),
+  rvol: [
+    { id: "normal", etiqueta: tr("Volumen normal"), color: "#787b86", soloColor: true },
+    { id: "alto", etiqueta: tr("Volumen alto"), color: "#ff9800", soloColor: true },
+    { ...NIVELES, etiqueta: tr("Umbral y media (1×)") },
+  ],
+  linreg: [
+    { id: "superior", etiqueta: tr("Banda superior"), color: "#2962ff", grosor: 1, trazo: "dashed" },
+    { id: "base", etiqueta: tr("Regresión"), color: "#ff9800", grosor: 2 },
+    { id: "inferior", etiqueta: tr("Banda inferior"), color: "#2962ff", grosor: 1, trazo: "dashed" },
+  ],
+  chandelier: [
+    { id: "alcista", etiqueta: tr("Stop de largos"), color: "#089981" },
+    { id: "bajista", etiqueta: tr("Stop de cortos"), color: "#f23645" },
+  ],
   mansfield: [{ id: "linea", etiqueta: tr("RS Mansfield"), color: "#2962ff" }, { ...NIVELES, etiqueta: tr("Nivel cero") }],
   cruces: [
     { id: "rapida", etiqueta: tr("Media rápida"), color: "#ff9800" },

@@ -802,3 +802,137 @@ export function divergencias(velas: readonly Vela[], oscilador: Serie, lado = 5,
   }
   return salida.sort((x, y) => x.desde - y.desde);
 }
+
+/**
+ * ZigZag: une los giros que superan un porcentaje mínimo desde el último extremo.
+ * Devuelve el precio solo en las velas de giro (null en el resto): la línea va de giro en giro.
+ * El último tramo llega hasta el extremo provisional.
+ */
+export function zigzag(velas: Vela[], desviacion = 5): (number | null)[] {
+  const salida: (number | null)[] = velas.map(() => null);
+  const primera = velas[0];
+  if (!primera) return salida;
+  const umbral = Math.max(0.01, desviacion) / 100;
+  let direccion = 0; // 1 = buscando máximo, -1 = buscando mínimo
+  let indiceExtremo = 0;
+  let extremo = primera.close;
+  let alto = primera.high;
+  let bajo = primera.low;
+  let indiceAlto = 0;
+  let indiceBajo = 0;
+  salida[0] = primera.close;
+  for (let i = 1; i < velas.length; i += 1) {
+    const vela = velas[i]!;
+    if (direccion === 0) {
+      if (vela.high > alto) [alto, indiceAlto] = [vela.high, i];
+      if (vela.low < bajo) [bajo, indiceBajo] = [vela.low, i];
+      if (alto >= primera.close * (1 + umbral) && indiceAlto >= indiceBajo) {
+        direccion = 1;
+        [extremo, indiceExtremo] = [alto, indiceAlto];
+        if (indiceBajo > 0) salida[indiceBajo] = bajo;
+      } else if (bajo <= primera.close * (1 - umbral)) {
+        direccion = -1;
+        [extremo, indiceExtremo] = [bajo, indiceBajo];
+        if (indiceAlto > 0 && indiceAlto < indiceBajo) salida[indiceAlto] = alto;
+      }
+      continue;
+    }
+    if (direccion === 1) {
+      if (vela.high >= extremo) [extremo, indiceExtremo] = [vela.high, i];
+      else if (vela.low <= extremo * (1 - umbral)) {
+        salida[indiceExtremo] = extremo;
+        direccion = -1;
+        [extremo, indiceExtremo] = [vela.low, i];
+      }
+    } else if (vela.low <= extremo) [extremo, indiceExtremo] = [vela.low, i];
+    else if (vela.high >= extremo * (1 + umbral)) {
+      salida[indiceExtremo] = extremo;
+      direccion = 1;
+      [extremo, indiceExtremo] = [vela.high, i];
+    }
+  }
+  if (direccion !== 0) salida[indiceExtremo] = extremo;
+  return salida;
+}
+
+/** Volumen relativo: volumen de cada vela dividido por la media de las N anteriores. */
+export function volumenRelativo(velas: Vela[], periodo = 20): (number | null)[] {
+  const volumenes = velas.map((vela) => vela.volume ?? 0);
+  return volumenes.map((volumen, i) => {
+    if (i < periodo) return null;
+    let suma = 0;
+    for (let j = i - periodo; j < i; j += 1) suma += volumenes[j] ?? 0;
+    const media = suma / periodo;
+    return media > 0 ? volumen / media : null;
+  });
+}
+
+/**
+ * Canal de regresión lineal de las últimas N velas: la recta de mínimos cuadrados
+ * de los cierres y dos bandas a ± desviaciones típicas de los residuos.
+ */
+export function regresionLineal(velas: Vela[], periodo = 100, desviaciones = 2) {
+  const n = Math.min(periodo, velas.length);
+  const vacio = () => velas.map((): number | null => null);
+  const base = vacio();
+  const superior = vacio();
+  const inferior = vacio();
+  if (n < 2) return { base, superior, inferior };
+  const inicio = velas.length - n;
+  let sx = 0;
+  let sy = 0;
+  let sxy = 0;
+  let sxx = 0;
+  for (let k = 0; k < n; k += 1) {
+    const y = velas[inicio + k]!.close;
+    sx += k;
+    sy += y;
+    sxy += k * y;
+    sxx += k * k;
+  }
+  const pendiente = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+  const corte = (sy - pendiente * sx) / n;
+  let suma = 0;
+  for (let k = 0; k < n; k += 1) suma += (velas[inicio + k]!.close - (corte + pendiente * k)) ** 2;
+  const desvio = Math.sqrt(suma / n) * desviaciones;
+  for (let k = 0; k < n; k += 1) {
+    const valor = corte + pendiente * k;
+    base[inicio + k] = valor;
+    superior[inicio + k] = valor + desvio;
+    inferior[inicio + k] = valor - desvio;
+  }
+  return { base, superior, inferior };
+}
+
+/**
+ * Chandelier Exit: stop que sigue a la tendencia a N × ATR del máximo (en largos)
+ * o del mínimo (en cortos) de las últimas velas. Cambia de lado cuando el cierre lo cruza.
+ */
+export function chandelier(velas: Vela[], periodo = 22, multiplicador = 3) {
+  const rango = atr(velas, periodo);
+  const rangos = extremos(velas, periodo);
+  const puntos: ({ valor: number; alcista: boolean } | null)[] = [];
+  let largoPrevio: number | null = null;
+  let cortoPrevio: number | null = null;
+  let alcista = true;
+  velas.forEach((vela, i) => {
+    const r = rango[i];
+    const ext = rangos[i];
+    if (r == null || !ext) {
+      puntos.push(null);
+      return;
+    }
+    let largo = ext.alto - multiplicador * r;
+    let corto = ext.bajo + multiplicador * r;
+    const cierrePrevio = velas[i - 1]?.close;
+    if (largoPrevio !== null && cierrePrevio !== undefined && cierrePrevio > largoPrevio) largo = Math.max(largo, largoPrevio);
+    if (cortoPrevio !== null && cierrePrevio !== undefined && cierrePrevio < cortoPrevio) corto = Math.min(corto, cortoPrevio);
+    if (cortoPrevio !== null && vela.close > cortoPrevio) alcista = true;
+    else if (largoPrevio !== null && vela.close < largoPrevio) alcista = false;
+    largoPrevio = largo;
+    cortoPrevio = corto;
+    const punto = { valor: alcista ? largo : corto, alcista };
+    puntos.push(punto);
+  });
+  return puntos;
+}

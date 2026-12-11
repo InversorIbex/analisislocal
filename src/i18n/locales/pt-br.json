@@ -711,5 +711,19 @@
  "Guardar el estilo de este dibujo": "Salvar o estilo deste desenho",
  "Color de la frase": "Cor da frase",
  "Se adapta al fondo del gráfico": "Adapta-se ao fundo do gráfico",
- "Otro color": "Outra cor"
+ "Otro color": "Outra cor",
+ "Volumen relativo": "Volume relativo",
+ "Canal de regresión lineal": "Canal de regressão linear",
+ "Giro mínimo (%)": "Reversão mínima (%)",
+ "Umbral de volumen alto (× la media)": "Limite de volume alto (× a média)",
+ "Volumen normal": "Volume normal",
+ "Volumen alto": "Volume alto",
+ "Umbral y media (1×)": "Limite e média (1×)",
+ "Regresión": "Regressão",
+ "Stop de largos": "Stop de compras",
+ "Stop de cortos": "Stop de vendas",
+ "Une los máximos y mínimos que giran más de un %: muestra la estructura de la tendencia sin ruido.": "Liga as máximas e mínimas que revertem mais de um %: mostra a estrutura da tendência sem ruído.",
+ "Volumen de cada vela frente a su media: por encima del umbral, volumen anormalmente alto.": "Volume de cada candle frente à sua média: acima do limite, volume anormalmente alto.",
+ "Recta de tendencia de mínimos cuadrados de las últimas N velas, con bandas de desviación.": "Linha de tendência de mínimos quadrados dos últimos N candles, com bandas de desvio.",
+ "Stop dinámico a N × ATR del máximo (largos) o del mínimo (cortos) que sigue a la tendencia.": "Stop dinâmico a N × ATR da máxima (compras) ou da mínima (vendas) que segue a tendência."
 }

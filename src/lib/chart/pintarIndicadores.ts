@@ -18,6 +18,10 @@ import {
   adx,
   aPuntos,
   atr,
+  chandelier,
+  regresionLineal,
+  volumenRelativo,
+  zigzag,
   donchian,
   keltner,
   mfi,
@@ -135,7 +139,7 @@ export function montarIndicadores(
 
 const OSCILADORES = new Set([
   "rsi", "macd", "stoch", "cci", "obv", "atr", "adx", "williams", "mfi", "momentum", "roc",
-  "stochrsi", "aroon", "cmf", "squeeze", "rs", "mansfield", "divergencias",
+  "stochrsi", "aroon", "cmf", "squeeze", "rs", "mansfield", "divergencias", "rvol",
 ]);
 
 export function esOscilador(tipo: string): boolean {
@@ -490,6 +494,36 @@ function seriesDe(
           pane,
         );
         serie.setData(puntos);
+        creadas.push(serie);
+      }
+    }
+  }
+  if (indicador.tipo === "zigzag") anadir(trazar(zigzag(base, p("desviacion")), "linea"));
+  if (indicador.tipo === "linreg") {
+    const canal = regresionLineal(base, entero("periodo"), p("desviaciones"));
+    anadir(trazar(canal.superior, "superior"));
+    anadir(trazar(canal.base, "base"));
+    anadir(trazar(canal.inferior, "inferior"));
+  }
+  if (indicador.tipo === "chandelier") {
+    const stops = chandelier(base, entero("periodo"), p("multiplicador"));
+    anadir(trazar(stops.map((punto) => (punto?.alcista ? punto.valor : null)), "alcista"));
+    anadir(trazar(stops.map((punto) => (punto && !punto.alcista ? punto.valor : null)), "bajista"));
+  }
+  if (indicador.tipo === "rvol") {
+    const umbral = p("umbral");
+    const valores = alinear(volumenRelativo(base, entero("periodo")));
+    const barras = aPuntos(velas, valores).map((punto) => ({
+      ...punto,
+      color: e(punto.value >= umbral ? "alto" : "normal").color,
+    }));
+    if (barras.length > 0) {
+      if (reciclaje) anadir(reciclar(barras));
+      else {
+        const serie = grafico.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: true }, pane);
+        serie.setData(barras);
+        META.set(serie, { uid: indicador.uid, linea: "normal" });
+        niveles(serie, [1, umbral], e("niveles"));
         creadas.push(serie);
       }
     }
